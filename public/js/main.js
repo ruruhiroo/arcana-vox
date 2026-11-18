@@ -319,7 +319,7 @@ async function startGame({ tutorial = false } = {}) {
   setupFloor(G.restoring?checkpoint.seed:seed,tutorial?floor:G.net?floor:G.restoring?checkpoint.floor:0,true);
   // 迷宮を作り終えた: 待たせていた仲間からの知らせを、届いた順に処理する
   G.netReady = true; for (const m of netWait.splice(0)) { try { onNet(m); } catch (e) { console.warn('net', m?.t, e); } }
-  hideLoading(700);
+  hideLoading(700); setTimeout(autoLock, 750);
   if(run&&!G.restoring&&!G.net)G.run.keys=run.keys||0;
   if (run?.inv) { G.inv = { ...run.inv }; delete G.inv.potion; }
   if (run?.quick) G.quick = run.quick.slice(0, 6).map(k => k === 'potion' ? null : k);
@@ -1825,8 +1825,8 @@ function openInventory() {
   if (!G.player) return;
   releaseKeys(); invEl.classList.remove('hidden'); G.uiOpen = true;
   document.exitPointerLock?.();
-  // 道具欄(ホットバー)を、所持品の画面の上に出す(暗い幕の下に隠れないように、開いている間だけこちらへ移す)
-  const hb = $('hotbar'); if (hb && hb.parentNode !== invEl) { hotbarHome = hb.nextSibling; invEl.appendChild(hb); }
+  // 道具欄(ホットバー)は、所持品の画面の一部として中に並べる(開いている間だけこちらへ移す)
+  const hb = $('hotbar'), bar = $('invBar'); if (hb && bar && hb.parentNode !== bar) { hotbarHome = hb.nextSibling; bar.appendChild(hb); }
   UI.renderHotbar();
   renderInventory();
 }
@@ -1926,6 +1926,12 @@ function updateSaveNote(msg) {
 $('mSave').onclick = () => { if (!canSaveHere()) return; if (saveSnapshot()) { sfx.learn?.(); updateSaveNote(`記録 ${currentSlot()} に残した`); } };
 function closeMenu() { menu.classList.add('hidden'); G.uiOpen = false; resumeLock(); }
 function resumeLock() { requestLock(); }
+// 迷宮に入った時・層を移った時: クリックを待たずに固定する(アプリ版)。固定できなければ「クリックで操作開始」を出す
+function autoLock() {
+  if (!G.player || G.uiOpen || G.typing || document.pointerLockElement === canvas) return;
+  if (window.desktop?.lockMouse) { window.desktop.lockMouse(); setTimeout(() => { if (document.pointerLockElement !== canvas && !G.uiOpen) showClickToPlay(); }, 900); }
+  else requestLock();
+}
 $('mResume').onclick = closeMenu;
 $('mGrimoire').onclick = () => { menu.classList.add('hidden'); openBook('grimoire'); };
 $('mInv').onclick = () => { menu.classList.add('hidden'); openInventory(); };

@@ -368,7 +368,10 @@
   #typeBox .note { text-align: center; margin-top: 4px; }
 
   /* ---- 所持品 ---- */
-  #inv #hotbar { pointer-events: auto; opacity: 1 !important; }
+  #inv #hotbar { pointer-events: auto; opacity: 1 !important; position: static !important; left: auto !important; bottom: auto !important; transform: none !important; display: flex; justify-content: center; gap: 8px; }
+  #inv .invbar { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(196,164,104,.22); }
+  #inv .invbar .ibl { font-size: 12px; letter-spacing: .5em; color: #a89a7a; text-align: center; margin-bottom: 8px; }
+  #inv #hotbar .slot { width: 64px; min-height: 64px; height: 64px; }
   #inv #hotbar .slot { cursor: pointer; }
   #inv #hotbar .slot:hover { border-color: rgba(240,210,140,.9); }
   #inv { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; background: rgba(0,0,0,.55); pointer-events: auto; }
@@ -749,7 +752,8 @@
         <div class="stats" id="invTotals"></div>
       </div>
     </div>
-    <div class="ikeys">荷物は画面下の6枠だけ。1〜6で持つ・左クリックで使う／装備・Gで落とす。<br>装着品をクリックすると空き枠へ外す。</div>
+    <div class="invbar"><div class="ibl">荷 物</div><div id="invBar"></div></div>
+    <div class="ikeys">荷物は6枠。左クリックで使う／装備する・右クリックで足元に置く・引きずって並べ替え。<br>装着品をクリックすると空き枠へ外す。</div>
   </div>
   <div class="itip hidden" id="invTip"></div>
 </div>

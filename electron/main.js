@@ -55,6 +55,7 @@ async function createWindow() {
   });
   ipcMain.handle('host-info', () => info);
   ipcMain.on('quit', () => app.quit());
+  ipcMain.on('lock-mouse', e => { e.sender.executeJavaScript("document.getElementById('game')?.requestPointerLock?.()", true).catch(() => {}); });
   ipcMain.on('achieve', (e, id) => steam.achieve(id));
   // セーブデータの控え: ブラウザの保存領域はアドレス(ポート)ごとに分かれるので、ファイルにも書いておく
   ipcMain.on('store-load', e => { e.returnValue = store.data; });

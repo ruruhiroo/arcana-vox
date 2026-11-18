@@ -225,7 +225,7 @@ export const UI = {
     { const st = p.stamina ?? 100, sb = $('stBar'); sb.firstElementChild.style.width = st + '%'; sb.classList.toggle('winded', !!p.winded); sb.classList.toggle('full', st >= 100); }
     $('shBar').firstElementChild.style.width = clamp(p.shield / 60 * 100, 0, 100) + '%';
     const st = [];
-    if (p.shield > 0) st.push(`守護${Math.ceil(p.shield)}`); if (p.status.burn) st.push('炎上'); if (p.status.slow) st.push('鈍足'); if (p.status.haste) st.push('神速');
+    if (p.shield > 0) st.push(`守護${Math.ceil(p.shield)}`); if (p.status.burn) st.push('炎上'); if (p.status.slow) st.push('鈍足'); if (p.status.haste) st.push('神速'); for (const [el, name] of [['fire', '熱気'], ['ice', '氷鎧'], ['thunder', '帯電'], ['holy', '祝福'], ['void', '影纏い'], ['wind', '追い風']]) if (G.fxOn?.(el)) st.push(name);
     const might = p.status.might ? `<span class="buff might">覇気 威力×1.3 <b>${Math.ceil(p.status.might.t)}</b>秒</span>` : '';
     const odd = mischiefBadges(p).map(t => `<span class="buff odd">${esc(t)}</span>`).join('');
     $('statusIcons').innerHTML = might + odd + esc(st.join('  '));

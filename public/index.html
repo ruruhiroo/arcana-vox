@@ -368,6 +368,9 @@
   #typeBox .note { text-align: center; margin-top: 4px; }
 
   /* ---- 所持品 ---- */
+  #inv #hotbar { pointer-events: auto; opacity: 1 !important; }
+  #inv #hotbar .slot { cursor: pointer; }
+  #inv #hotbar .slot:hover { border-color: rgba(240,210,140,.9); }
   #inv { position: fixed; inset: 0; z-index: 42; display: grid; place-items: center; background: rgba(0,0,0,.55); pointer-events: auto; }
   /* 所持品: 絵の升目 (文字は札にだけ) */
   #inv .icard.mc { width: min(640px, calc(100vw - 32px)); }

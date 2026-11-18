@@ -47,6 +47,8 @@ export function buildSanctuary(room) {
   return { center, radius, grp, ring, fire, lecternPos, firePos: center.clone().add(new THREE.Vector3(0,.6,0)), reserve: 1, warned: false };
 }
 
+// 結界がまだ生きていて、その中にいるか(焚き火が尽きた聖域は、もう誰も守らない)
+export const sanctuaryHolds = pos => !!G.sanctuary && G.sanctuary.reserve > 0 && inSanctuary(pos);
 export const inSanctuary = (pos, pad = 0) => !!G.sanctuary && Math.hypot(pos.x - G.sanctuary.center.x, pos.z - G.sanctuary.center.z) < G.sanctuary.radius + pad;
 
 // 毎フレーム: 炎のゆらぎ、魔物を外へ押し出す、中の魔導師を癒す
@@ -57,19 +59,29 @@ export function updateSanctuary(dt) {
   s.fire.scale.set(0.9 * fl, 1.3 * fl, 1);
   s.ring.material.opacity = 0.2 + 0.35 * s.reserve;
   if (s.reserve > 0 && Math.random() < dt * 6 * s.reserve) G.particles.emit(s.firePos.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3), 0xff8030, 0.1, 1.3);
+  // 中に誰かがいる時、追ってきた魔物は結界を削る(1体なら満ちた焚き火で約25秒、3体なら約8秒)
+  const sheltered = G.mages.some(m => m.alive && !m.downed && inSanctuary(m.pos));
+  let siege = 0;
   for (const e of G.enemies) {
     if (!e.alive) continue;
     const dx = e.pos.x - s.center.x, dz = e.pos.z - s.center.z, d = Math.hypot(dx, dz), min = s.radius + e.radius;
+    if (s.reserve <= 0) continue;                       // 破られた聖域には、魔物も入ってくる
+    if (sheltered && e.aggro && d < s.radius + 12) siege += e.boss ? 3 : 1;
     if (d < min && d > 1e-3) { e.pos.x = s.center.x + dx / d * min; e.pos.z = s.center.z + dz / d * min; }
+  }
+  if (siege && s.reserve > 0) {
+    if (!s.sieged) { s.sieged = true; G.ui?.log('魔物が結界を削っている — 焚き火が尽きれば、聖域は破られる', '#ff9a8a'); }
+    s.reserve = Math.max(0, s.reserve - dt * siege / 25);
+    if (s.reserve <= 0 && !s.warned) { s.warned = true; G.ui?.banner?.('聖域が破られた', '焚き火が消えた — この層では、もう守ってはくれない', 4); }
   }
   for (const m of G.mages) {
     if (!m.alive || m.downed || m.kind === 'remote' || !inSanctuary(m.pos)) continue;
-    for (const k of ['burn', 'slow', 'shock', 'drain']) delete m.status[k];
     if (s.reserve <= 0) continue;
+    for (const k of ['burn', 'slow', 'shock', 'drain']) delete m.status[k];
     // 焚き火の蓄え(1層あたり 体力 約150・魔力 約250 ぶん)を使って癒す
     const hp = Math.min(m.maxHp - m.hp, dt * 5), mp = Math.min(m.maxMp - m.mp, dt * 9);
     m.hp += hp; m.mp += mp;
     s.reserve = Math.max(0, s.reserve - hp / 150 - mp / 250);
-    if (s.reserve <= 0 && !s.warned) { s.warned = true; G.ui?.log('聖域の焚き火が燃え尽きた — もう傷は癒えない', '#9fd8ff'); }
+    if (s.reserve <= 0 && !s.warned) { s.warned = true; G.ui?.log('聖域の焚き火が燃え尽きた — もう傷は癒えず、魔物も入ってくる', '#9fd8ff'); }
   }
 }

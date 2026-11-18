@@ -380,10 +380,33 @@ export const FX = {
       this.damage(t, amount, elements, src, { ...opts, enchantHit: true });
       return this.damage(t, 10 * en.power, en.elements, src, { enchantHit: true, power: en.power, tier: 0 });
     }
+    // 属性の品と系統: その属性の術が当たるたび(爆発などの余波には乗らない)
+    if (src === G.player && !t.isMage && amount > 0 && elements.length && !opts.echo && !opts.silent && !opts.fxDone && G.fxList?.length) {
+      const now = G.time || 0, self = now - (G.fxHitAt || 0) > 0.25;
+      G.fxEvent?.('hit', elements);
+      for (const f of G.fxList) {
+        if (f.need && !G.fxOn?.(f.need)) continue;
+        if (f.el !== '*' && !elements.includes(f.el)) continue;
+        if (f.add) amount += f.add;
+        if (f.dmg) { const d = Math.hypot(t.pos.x - src.pos.x, t.pos.z - src.pos.z); if ({ near: d <= 3 + (t.radius || 0), far: d > 8, fresh: t.hp >= t.maxHp, wounded: t.hp <= t.maxHp / 2, boss: !!(t.boss || t.guardian || t.type === 'dragon') }[f.dmg.when]) amount *= f.dmg.mul; }
+        if (f.execute && !t.boss && !t.guardian && t.type !== 'dragon') t.fxExecute = f.execute;
+        if (f.hit && self) {
+          G.fxHitAt = now;
+          if (f.hit.heal) this.heal(src, f.hit.heal, src, true);
+          if (f.hit.mp) src.mp = Math.min(src.maxMp, src.mp + f.hit.mp);
+          if (f.hit.shield) this.shield(src, Math.max(src.shield || 0, 0) + f.hit.shield, 8);
+          if (f.hit.haste) src.status.haste = { t: f.hit.haste };
+          if (f.hit.mates) for (const m of G.mages) if (m.alive && !m.downed && m.team === src.team && m.pos.distanceTo(src.pos) < 8) this.heal(m, f.hit.mates, null, m !== src);
+        }
+      }
+      opts = { ...opts, fxDone: true };
+    }
     if (G.uq?.has('glass') && !opts.uqGlass && amount > 0 && ((src === G.player && !t.isMage) || (t === G.player && src && !src.isMage))) { amount *= 2; opts = { ...opts, uqGlass: true }; }
     if (src === G.player && G.uq?.has('giant') && !t.isMage && (t.boss || t.guardian || t.type === 'dragon') && !opts.uqDone) { amount *= 1.5; opts = { ...opts, uqDone: true }; }
     if (t.isMage && t.kind === 'remote') { G.net?.send({ t: 'dmg', to: t.netId, amount, elements, src: src?.id, opts: { melee: opts.melee, dir: opts.dir?.toArray?.(), power: opts.power, tier: opts.tier, silent: opts.silent, fx: opts.fx } }); return; }
+    if (t === G.player && src && !src.isMage && src.alive && amount > 0 && !opts.silent) { G.fxEvent?.('hurt'); for (const f of G.fxList || []) { if (f.need && !G.fxOn?.(f.need)) continue; if (f.guard && !opts.fxGuard) { amount *= f.guard; } if (f.thorns) this.damage(src, f.thorns, [], t, { echo: true }); } opts = { ...opts, fxGuard: true }; }
     if (t === G.player && src && !src.isMage && amount > 0 && !opts.silent) G.onEnemyHit?.(src); // 魔物の技(声を狂わせる など)
+    if (!t.isMage && !G.isHost && src === G.player) { t.lastSrc = src; t.lastSrcT = G.time; }
     if (!t.isMage && !G.isHost) { G.net?.send({ t: 'edmg', to: G.hostId, eid: t.id, amount, elements, src: src?.id, dir: opts.dir?.toArray?.(), power: opts.power, tier: opts.tier, atk: opts.atk, hitPoint: opts.hitPoint, echo: opts.echo }); return; }
     let a = amount, mouthStagger = false;
     if (t.type === 'dragon' && t.dragon && src?.team === 'hero' && amount > 0) {
@@ -485,6 +508,7 @@ export const FX = {
       if (t === G.player) G.ui?.hurt(a);
     }
     if (!t.isMage && a >= 8) t.interrupt?.();
+    if (!t.isMage && t.fxExecute) { const lim = t.fxExecute; t.fxExecute = 0; if (t.alive && t.hp > 0 && t.hp <= lim) { t.hp = 0; G.ui?.floatText(t.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), '砕けた!', '#bfe8ff'); } }
     if (!t.isMage && src) t.lastSrc = src;
     if (!t.isMage) { t.aggro = true; if (src && src.alive && (!t.target || Math.random() < 0.3)) t.target = src; t.updateHpBar(); }
     if (t.hp <= 0) FX.kill(t, src);
@@ -526,7 +550,7 @@ export const FX = {
       return;
     }
     // 道連れの栞: 倒れた瞬間、周りの敵を巻き込む
-    if (t === G.player && G.uq?.has('martyr')) { bigImpact(t.pos.clone().setY((t.pos.y || 0) + 1), 0x9a3cff, 1.8, ['void']); for (const o of G.enemies) if (o.alive && o.pos.distanceTo(t.pos) < 8) this.damage(o, 100, [], t, { echo: true }); }
+    if (t === G.player && G.uq?.has('martyr')) { bigImpact(t.pos.clone().setY((t.pos.y || 0) + 1), 0x9a3cff, 1.8, ['void']); for (const o of G.enemies) if (o.alive && o.pos.distanceTo(t.pos) < 8) this.damage(o, 100 * (G.blastMul || 1), [], t, { echo: true }); }
     if (t.isMage) {
       if (G.mode === 'coop') { t.downed = true; t.hp = 0; t.downT = 45; t.setChant(''); G.ui?.log(`${t.name}が倒れた — そばで調べるか癒息で起こせる(魔力100)`); }
       else { t.alive = false; t.hp = 0; t.respawnT = 6; t.setChant(''); if (src && src.isMage) src.kills++; G.ui?.log(`${src?.name || '迷宮'}が${t.name}を討ち取った`); }

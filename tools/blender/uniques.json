@@ -1,0 +1,626 @@
+[
+ {
+  "uq": "boom",
+  "slot": "bookmark",
+  "el": null,
+  "motif": "blast",
+  "style": 0,
+  "name": "爆ぜる栞"
+ },
+ {
+  "uq": "leech",
+  "slot": "ring",
+  "el": null,
+  "motif": "hitheal",
+  "style": 0,
+  "name": "吸命の指輪"
+ },
+ {
+  "uq": "echo",
+  "slot": "gloves",
+  "el": null,
+  "motif": "twin",
+  "style": 0,
+  "name": "二度咲きの手袋"
+ },
+ {
+  "uq": "guard",
+  "slot": "cloak",
+  "el": null,
+  "motif": "guard",
+  "style": 0,
+  "name": "影武者の外套"
+ },
+ {
+  "uq": "vessel",
+  "slot": "cover",
+  "el": null,
+  "motif": "fullmp",
+  "style": 0,
+  "name": "底なしの装丁"
+ },
+ {
+  "uq": "rapid",
+  "slot": "necklace",
+  "el": null,
+  "motif": "haste",
+  "style": 0,
+  "name": "早口の首飾り"
+ },
+ {
+  "uq": "giant",
+  "slot": "ring",
+  "el": null,
+  "motif": "kill",
+  "style": 1,
+  "name": "主殺しの指輪"
+ },
+ {
+  "uq": "dice",
+  "slot": "bookmark",
+  "el": null,
+  "motif": "dice",
+  "style": 1,
+  "name": "博打の栞"
+ },
+ {
+  "uq": "storm",
+  "slot": "cloak",
+  "el": null,
+  "motif": "strike",
+  "style": 1,
+  "name": "雷雲の外套"
+ },
+ {
+  "uq": "decoy",
+  "slot": "gloves",
+  "el": null,
+  "motif": "blink",
+  "style": 1,
+  "name": "置き土産の手袋"
+ },
+ {
+  "uq": "share",
+  "slot": "necklace",
+  "el": null,
+  "motif": "mates",
+  "style": 1,
+  "name": "分かち合いの首飾り"
+ },
+ {
+  "uq": "verbose",
+  "slot": "gloves",
+  "el": null,
+  "motif": "cast",
+  "style": 2,
+  "name": "長口上の手袋"
+ },
+ {
+  "uq": "martyr",
+  "slot": "necklace",
+  "el": null,
+  "motif": "kill",
+  "style": 2,
+  "name": "道連れの首飾り"
+ },
+ {
+  "uq": "glass",
+  "slot": "ring",
+  "el": null,
+  "motif": "mul",
+  "style": 2,
+  "name": "硝子の指輪"
+ },
+ {
+  "uq": "overflow",
+  "slot": "cover",
+  "el": null,
+  "motif": "fullmp",
+  "style": 1,
+  "name": "満ちる装丁"
+ },
+ {
+  "uq": "killmana",
+  "slot": "necklace",
+  "el": null,
+  "motif": "killmp",
+  "style": 3,
+  "name": "糧の首飾り"
+ },
+ {
+  "uq": "lowhp",
+  "slot": "cloak",
+  "el": null,
+  "motif": "low",
+  "style": 2,
+  "name": "背水の外套"
+ },
+ {
+  "uq": "medic",
+  "slot": "gloves",
+  "el": null,
+  "motif": "regen",
+  "style": 3,
+  "name": "起こし手の手袋"
+ },
+ {
+  "uq": "w_m1",
+  "slot": "bookmark",
+  "el": "wind",
+  "motif": "jump",
+  "style": 0,
+  "name": "跳躍の栞"
+ },
+ {
+  "uq": "w_m2",
+  "slot": "bookmark",
+  "el": "wind",
+  "motif": "kill",
+  "style": 1,
+  "name": "嵐の栞"
+ },
+ {
+  "uq": "w_m3",
+  "slot": "bookmark",
+  "el": "wind",
+  "motif": "hit",
+  "style": 2,
+  "name": "旅風の栞"
+ },
+ {
+  "uq": "w_g1",
+  "slot": "gloves",
+  "el": "wind",
+  "motif": "run",
+  "style": 0,
+  "name": "追い風の手袋"
+ },
+ {
+  "uq": "w_g2",
+  "slot": "gloves",
+  "el": "wind",
+  "motif": "cast",
+  "style": 1,
+  "name": "風切りの手袋"
+ },
+ {
+  "uq": "w_g3",
+  "slot": "gloves",
+  "el": "wind",
+  "motif": "blink",
+  "style": 2,
+  "name": "竜巻の手袋"
+ },
+ {
+  "uq": "w_p1",
+  "slot": "cover",
+  "el": "wind",
+  "motif": "costmul",
+  "style": 0,
+  "name": "疾風の装丁"
+ },
+ {
+  "uq": "w_p2",
+  "slot": "ring",
+  "el": "wind",
+  "motif": "mul",
+  "style": 0,
+  "name": "追い風の指輪"
+ },
+ {
+  "uq": "w_p3",
+  "slot": "cloak",
+  "el": "wind",
+  "motif": "twin",
+  "style": 0,
+  "name": "旅風の外套"
+ },
+ {
+  "uq": "w_p4",
+  "slot": "necklace",
+  "el": "wind",
+  "motif": "nextfree",
+  "style": 0,
+  "name": "竜巻の首飾り"
+ },
+ {
+  "uq": "f_m1",
+  "slot": "bookmark",
+  "el": "fire",
+  "motif": "kill",
+  "style": 0,
+  "name": "熾火の栞"
+ },
+ {
+  "uq": "f_m2",
+  "slot": "bookmark",
+  "el": "fire",
+  "motif": "hurt",
+  "style": 1,
+  "name": "灰の栞"
+ },
+ {
+  "uq": "f_m3",
+  "slot": "bookmark",
+  "el": "fire",
+  "motif": "hit",
+  "style": 2,
+  "name": "爆炎の栞"
+ },
+ {
+  "uq": "f_g1",
+  "slot": "gloves",
+  "el": "fire",
+  "motif": "low",
+  "style": 0,
+  "name": "火達磨の手袋"
+ },
+ {
+  "uq": "f_g2",
+  "slot": "gloves",
+  "el": "fire",
+  "motif": "near",
+  "style": 1,
+  "name": "業火の手袋"
+ },
+ {
+  "uq": "f_g3",
+  "slot": "gloves",
+  "el": "fire",
+  "motif": "cast",
+  "style": 2,
+  "name": "焚きつけの手袋"
+ },
+ {
+  "uq": "f_p1",
+  "slot": "cover",
+  "el": "fire",
+  "motif": "fan",
+  "style": 0,
+  "name": "業火の装丁"
+ },
+ {
+  "uq": "f_p2",
+  "slot": "ring",
+  "el": "fire",
+  "motif": "blast",
+  "style": 0,
+  "name": "爆炎の指輪"
+ },
+ {
+  "uq": "f_p3",
+  "slot": "cloak",
+  "el": "fire",
+  "motif": "mul",
+  "style": 0,
+  "name": "火達磨の外套"
+ },
+ {
+  "uq": "f_p4",
+  "slot": "necklace",
+  "el": "fire",
+  "motif": "killheal",
+  "style": 0,
+  "name": "灰の首飾り"
+ },
+ {
+  "uq": "i_m1",
+  "slot": "bookmark",
+  "el": "ice",
+  "motif": "hit",
+  "style": 0,
+  "name": "氷鏡の栞"
+ },
+ {
+  "uq": "i_m2",
+  "slot": "bookmark",
+  "el": "ice",
+  "motif": "hurt",
+  "style": 1,
+  "name": "霜柱の栞"
+ },
+ {
+  "uq": "i_m3",
+  "slot": "bookmark",
+  "el": "ice",
+  "motif": "kill",
+  "style": 2,
+  "name": "砕氷の栞"
+ },
+ {
+  "uq": "i_g1",
+  "slot": "gloves",
+  "el": "ice",
+  "motif": "still",
+  "style": 0,
+  "name": "永久凍土の手袋"
+ },
+ {
+  "uq": "i_g2",
+  "slot": "gloves",
+  "el": "ice",
+  "motif": "fullmp",
+  "style": 1,
+  "name": "霜月の手袋"
+ },
+ {
+  "uq": "i_g3",
+  "slot": "gloves",
+  "el": "ice",
+  "motif": "shield",
+  "style": 2,
+  "name": "霜の手袋"
+ },
+ {
+  "uq": "i_p1",
+  "slot": "cover",
+  "el": "ice",
+  "motif": "mul",
+  "style": 0,
+  "name": "永久凍土の装丁"
+ },
+ {
+  "uq": "i_p2",
+  "slot": "ring",
+  "el": "ice",
+  "motif": "thorns",
+  "style": 0,
+  "name": "氷鏡の指輪"
+ },
+ {
+  "uq": "i_p3",
+  "slot": "cloak",
+  "el": "ice",
+  "motif": "hitshield",
+  "style": 0,
+  "name": "氷鎧の外套"
+ },
+ {
+  "uq": "i_p4",
+  "slot": "necklace",
+  "el": "ice",
+  "motif": "free",
+  "style": 0,
+  "name": "霜月の首飾り"
+ },
+ {
+  "uq": "t_m1",
+  "slot": "bookmark",
+  "el": "thunder",
+  "motif": "kill",
+  "style": 0,
+  "name": "連雷の栞"
+ },
+ {
+  "uq": "t_m2",
+  "slot": "bookmark",
+  "el": "thunder",
+  "motif": "hit",
+  "style": 1,
+  "name": "先駆けの栞"
+ },
+ {
+  "uq": "t_m3",
+  "slot": "bookmark",
+  "el": "thunder",
+  "motif": "jump",
+  "style": 2,
+  "name": "雷走りの栞"
+ },
+ {
+  "uq": "t_g1",
+  "slot": "gloves",
+  "el": "thunder",
+  "motif": "run",
+  "style": 0,
+  "name": "迅雷の手袋"
+ },
+ {
+  "uq": "t_g2",
+  "slot": "gloves",
+  "el": "thunder",
+  "motif": "idle",
+  "style": 1,
+  "name": "蓄電の手袋"
+ },
+ {
+  "uq": "t_g3",
+  "slot": "gloves",
+  "el": "thunder",
+  "motif": "air",
+  "style": 2,
+  "name": "避雷の手袋"
+ },
+ {
+  "uq": "t_p1",
+  "slot": "cover",
+  "el": "thunder",
+  "motif": "add",
+  "style": 0,
+  "name": "迅雷の装丁"
+ },
+ {
+  "uq": "t_p2",
+  "slot": "ring",
+  "el": "thunder",
+  "motif": "mul",
+  "style": 0,
+  "name": "先駆けの指輪"
+ },
+ {
+  "uq": "t_p3",
+  "slot": "cloak",
+  "el": "thunder",
+  "motif": "haste",
+  "style": 0,
+  "name": "雷走りの外套"
+ },
+ {
+  "uq": "t_p4",
+  "slot": "necklace",
+  "el": "thunder",
+  "motif": "strike",
+  "style": 0,
+  "name": "蓄電の首飾り"
+ },
+ {
+  "uq": "h_m1",
+  "slot": "bookmark",
+  "el": "holy",
+  "motif": "hit",
+  "style": 0,
+  "name": "祝福の栞"
+ },
+ {
+  "uq": "h_m2",
+  "slot": "bookmark",
+  "el": "holy",
+  "motif": "kill",
+  "style": 1,
+  "name": "守りの栞"
+ },
+ {
+  "uq": "h_m3",
+  "slot": "bookmark",
+  "el": "holy",
+  "motif": "hurt",
+  "style": 2,
+  "name": "断罪の栞"
+ },
+ {
+  "uq": "h_g1",
+  "slot": "gloves",
+  "el": "holy",
+  "motif": "fullhp",
+  "style": 0,
+  "name": "審判の手袋"
+ },
+ {
+  "uq": "h_g2",
+  "slot": "gloves",
+  "el": "holy",
+  "motif": "ally",
+  "style": 1,
+  "name": "絆の手袋"
+ },
+ {
+  "uq": "h_g3",
+  "slot": "gloves",
+  "el": "holy",
+  "motif": "cast",
+  "style": 2,
+  "name": "慈雨の手袋"
+ },
+ {
+  "uq": "h_p1",
+  "slot": "cover",
+  "el": "holy",
+  "motif": "regen",
+  "style": 0,
+  "name": "祝福の装丁"
+ },
+ {
+  "uq": "h_p2",
+  "slot": "ring",
+  "el": "holy",
+  "motif": "mates",
+  "style": 0,
+  "name": "慈雨の指輪"
+ },
+ {
+  "uq": "h_p3",
+  "slot": "cloak",
+  "el": "holy",
+  "motif": "guard",
+  "style": 0,
+  "name": "聖衣の外套"
+ },
+ {
+  "uq": "h_p4",
+  "slot": "necklace",
+  "el": "holy",
+  "motif": "mul",
+  "style": 0,
+  "name": "断罪の首飾り"
+ },
+ {
+  "uq": "v_m1",
+  "slot": "bookmark",
+  "el": "void",
+  "motif": "hit",
+  "style": 0,
+  "name": "吸魂の栞"
+ },
+ {
+  "uq": "v_m2",
+  "slot": "bookmark",
+  "el": "void",
+  "motif": "kill",
+  "style": 1,
+  "name": "喰らう栞"
+ },
+ {
+  "uq": "v_m3",
+  "slot": "bookmark",
+  "el": "void",
+  "motif": "hurt",
+  "style": 2,
+  "name": "影喰いの栞"
+ },
+ {
+  "uq": "v_g1",
+  "slot": "gloves",
+  "el": "void",
+  "motif": "low",
+  "style": 0,
+  "name": "虚ろの手袋"
+ },
+ {
+  "uq": "v_g2",
+  "slot": "gloves",
+  "el": "void",
+  "motif": "lowmp",
+  "style": 1,
+  "name": "奈落の手袋"
+ },
+ {
+  "uq": "v_g3",
+  "slot": "gloves",
+  "el": "void",
+  "motif": "blink",
+  "style": 2,
+  "name": "虚無の手袋"
+ },
+ {
+  "uq": "v_p1",
+  "slot": "cover",
+  "el": "void",
+  "motif": "hitheal",
+  "style": 0,
+  "name": "吸魂の装丁"
+ },
+ {
+  "uq": "v_p2",
+  "slot": "ring",
+  "el": "void",
+  "motif": "killmp",
+  "style": 0,
+  "name": "喰らう指輪"
+ },
+ {
+  "uq": "v_p3",
+  "slot": "cloak",
+  "el": "void",
+  "motif": "mul",
+  "style": 0,
+  "name": "影喰いの外套"
+ },
+ {
+  "uq": "v_p4",
+  "slot": "necklace",
+  "el": "void",
+  "motif": "free",
+  "style": 0,
+  "name": "奈落の首飾り"
+ }
+]

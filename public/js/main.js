@@ -16,7 +16,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { G, rand, clamp, seeded } from './state.js';
 import { initReading, toReading } from './reading.js';
-import { WORDS, WORD_BY_ID, CAT, compile, formula, tokenize, canonicalize, expandChant, chantGaps, chantCoverage, eloquence, correctChant as fixChant, callTail, endsWithCall, applyCustomCalls, fixCallName, snapCallToBook, chantSim, WORD_PRIORITY, BIG_COST, callName, SWORN_ART } from './lexicon.js';
+import { ELEMENTS, WORDS, WORD_BY_ID, CAT, compile, formula, tokenize, canonicalize, expandChant, chantGaps, chantCoverage, eloquence, correctChant as fixChant, callTail, endsWithCall, applyCustomCalls, fixCallName, snapCallToBook, chantSim, WORD_PRIORITY, BIG_COST, callName, SWORN_ART } from './lexicon.js';
 // 声の聞き取り結果を言霊の正式表記に寄せる(似た音は言霊とみなす)。何も拾えなければ原文のまま
 // 聞き違いを直し、魔導書で自分が名付けた魔法の名(結句)を正式な名に読み替える
 function correctChant(t) {
@@ -85,10 +85,10 @@ import { initRoomEvents, buildRoomEvents, clearRoomEvents, updateRoomEvents, roo
 import { initCoop, buildCoop, clearCoop, updateCoop, coopImpact, coopCast, coopHint, coopInteract, coopNet, partySize } from './coop.js';
 import { buildSecrets, clearSecrets, updateSecrets, crackedAt, sealFor, onDig as secretDig } from './secrets.js';
 import { rebuildStructure, breakable, FINAL_FLOOR, heightAt, STEP, CLIMB } from './dungeon.js';
-import { pickSanctuaryRoom, buildSanctuary, inSanctuary, updateSanctuary } from './sanctuary.js';
-G.inSanctuary = inSanctuary;
+import { pickSanctuaryRoom, buildSanctuary, inSanctuary, updateSanctuary, sanctuaryHolds } from './sanctuary.js';
+G.inSanctuary = sanctuaryHolds;   // 魔物から守られるのは、結界が生きている間だけ
 import { ENEMY_TYPES, ENEMY_RIM } from './entities.js';
-import { SLOTS, RARITY, rollItem, statLines, totals, tuneEquipment, rollUnique, uniquesOf } from './equipment.js';
+import { SLOTS, RARITY, rollItem, statLines, totals, tuneEquipment, rollUnique, uniquesOf, activeFx, activeGens, STATES } from './equipment.js';
 import { itemIcon, gearIcon, slotGhost, STAT_ICON } from './icons.js';
 import { warmIcons, preloadItems } from './icons3d.js';
 import { ACTIONS, OPTION_DEFS, binds, opts, actionOf, rebind, resetControls, saveControls, keyName, keyOf } from './controls.js';
@@ -849,8 +849,24 @@ G.onEnemyKilled = (e, fromNet = false) => {
   if (e.boss && !G.noSave) findWear(4200);
   if (e.boss && !G.noSave && Math.random() < 0.34) findUnique(e.pos.clone(), 6400);
   // ユニークな効果: 自分が倒した敵が爆発する / 倒すたびに生命が戻る
-  if (e.lastSrc === G.player && !e.boss) {
-    if (G.uq?.has('boom')) { G.fx.bigImpact(e.pos.clone().setY((e.pos.y || 0) + 1), 0xff6a20, 1.2, ['fire']); for (const o of G.enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 4) G.fx.damage(o, 40, [], G.player, { echo: true }); }
+  // 属性の品と系統: その属性の術で倒した時
+  if (e.lastSrc === G.player && (G.isHost || G.time - (e.lastSrcT || 0) < 2) && G.player.lastSpell) {
+    const pl = G.player, els = pl.lastSpell.elements || [];
+    G.fxEvent('kill', els);
+    for (const f of G.fxList || []) {
+      if (f.need && !G.fxOn(f.need)) continue;
+      if (!f.kill || (f.el !== '*' ? !els.includes(f.el) : !els.length)) continue;
+      if (f.kill.blast && !e.boss) { G.fx.bigImpact(e.pos.clone().setY((e.pos.y || 0) + 1), ELEMENTS[f.el]?.color || 0xffd27a, 1.2, f.el === '*' ? [] : [f.el]); for (const o of G.enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 4) G.fx.damage(o, f.kill.blast, [], pl, { echo: true }); }
+      if (f.kill.heal) G.fx.heal(pl, f.kill.heal, pl);
+      if (f.kill.mp) pl.mp = Math.min(pl.maxMp, pl.mp + f.kill.mp);
+      if (f.kill.shield) G.fx.shield(pl, Math.max(pl.shield || 0, 0) + f.kill.shield, 8);
+      if (f.kill.haste) pl.status.haste = { t: f.kill.haste };
+      if (f.kill.nextFree) pl.fxNextFree = true;
+      if (f.kill.strike) { const o = G.enemies.filter(x => x !== e && x.alive && x.pos.distanceTo(e.pos) < 12).sort((x, y) => x.pos.distanceTo(e.pos) - y.pos.distanceTo(e.pos))[0]; if (o) { G.fx.bigImpact(o.pos.clone().setY((o.pos.y || 0) + 1), 0xb48cff, 0.9, ['thunder']); G.fx.damage(o, f.kill.strike, [], pl, { echo: true }); } }
+    }
+  }
+  if (e.lastSrc === G.player && (G.isHost || G.time - (e.lastSrcT || 0) < 2) && !e.boss) {
+    if (G.uq?.has('boom')) { G.fx.bigImpact(e.pos.clone().setY((e.pos.y || 0) + 1), 0xff6a20, 1.2, ['fire']); for (const o of G.enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 4) G.fx.damage(o, 40 * (G.blastMul || 1), [], G.player, { echo: true }); }
     if (G.uq?.has('leech')) G.fx.heal(G.player, 10, G.player);
     if (G.uq?.has('killmana')) { const pl = G.player; pl.mp = Math.min(pl.maxMp, pl.mp + 25); UI.floatText(pl.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), '魔力 +25', '#8ab0ff'); }
   }
@@ -1046,7 +1062,7 @@ function finishChant(text, raw = text, rescued = null) {
     questEvent('miss'); return;                // 聞き違いで精霊が拗ねる(力が弱まる)罰は、やめた
   }
   if (rescued) { spell.power *= 0.9; UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 0.45, 0)), `聞き取りが乱れた —『${rescued.name}』として放つ`, '#b8c4d8'); }
-  if (spell.elements.length && inSanctuary(p.pos)) { fizzle('聖域の中では攻撃の術は放てない'); return; }
+  if (spell.elements.length && sanctuaryHolds(p.pos)) { fizzle('聖域の中では攻撃の術は放てない'); return; }
   equipSpell(spell);
   // 名詠: 文章として成立していれば威力が上がる
   const el = G.nameCastHit ? { bonus: 0 } : eloquence(raw, G.known, lenientChant()); // 名だけの詠唱は名詠にならない
@@ -1076,6 +1092,23 @@ function finishChant(text, raw = text, rescued = null) {
     if (G.uq?.has('verbose') && extraWords) { spell.power *= Math.pow(1.2, extraWords); say('長口上 ×' + Math.pow(1.2, extraWords).toFixed(1), '#e8d0a0'); }
     if (G.uq?.has('overflow') && p.mp >= p.maxMp - 0.5) { spell.power *= 2; say('満ちる魔力 ×2', '#8ab0ff'); }
     if (G.uq?.has('lowhp') && p.hp <= 30) { spell.power *= 2; say('背水 ×2', '#ff8a70'); }
+    // 属性の品と系統: その属性の術にだけ効く
+    const spd = Math.hypot(p.vel?.x || 0, p.vel?.z || 0), idle = G.time - (p.lastCastAt ?? -99);
+    let fxMul = 1; fxAfter.length = 0; fxAfter.heal = 0;
+    for (const f of G.fxList || []) {
+      if (f.need && !G.fxOn(f.need)) continue;
+      if (f.el !== '*' && !spell.elements.includes(f.el)) continue;
+      const count = () => (G.fxCount ||= {})[f.key] = ((G.fxCount ||= {})[f.key] || 0) + 1;
+      if (f.cast && { always: true, low: p.hp <= 50, full: p.mp >= p.maxMp - 0.5, healthy: p.hp >= p.maxHp - 0.5, still: spd < 0.5, moving: spd > 2.5, air: !p.onGround, first: idle >= 6, ally: G.mages.some(m => m !== p && m.alive && !m.downed && m.team === p.team && m.pos.distanceTo(p.pos) < 8) }[f.cast.when]) fxMul *= f.cast.mul;
+      if (f.free && count() % f.free === 0) { spell.cost = 0; say('魔力いらず', '#8ab0ff'); }
+      if (f.costMul) spell.cost = Math.round(spell.cost * f.costMul);
+      if (f.hpcost && p.hp > f.hpcost.n) { p.hp -= f.hpcost.n; fxMul *= f.hpcost.mul; UI.hurt?.(f.hpcost.n); }
+      if (f.twin && count() % f.twin === 0) fxAfter.push('twin');
+      if (f.fan) { fxAfter.push('fan'); fxAfter.fan = f.fan; }
+      if (f.castHeal) fxAfter.heal = (fxAfter.heal || 0) + f.castHeal;
+    }
+    if (p.fxNextFree) { p.fxNextFree = false; spell.cost = 0; say('魔力いらず', '#8ab0ff'); }
+    if (fxMul > 1) { spell.power *= fxMul; say('×' + (Math.round(fxMul * 10) / 10), '#ffd76a'); }
   }
   if (G.uq?.has('dice') && spell.elements.length) {
     const roll = [0.5, 0.5, 0.75, 1, 1, 1.5, 2, 3][Math.floor(Math.random() * 8)]; spell.power *= roll;
@@ -1104,7 +1137,19 @@ function finishChant(text, raw = text, rescued = null) {
   }
   p.lastChorus = !!chorus;
   if (castSpell(p, spell, playerAim(spell))) {
-    p.lastSpell = spell;
+    p.lastSpell = spell; p.lastCastAt = G.time;
+    if (spell.elements.length) G.fxEvent('cast', spell.elements);
+    // 属性の品: もう一度出る / 三又に分かれる(どちらも魔力は要らない)
+    const again = (delay, turn, mul, label) => setTimeout(() => {
+      if (!p.alive || p.downed) return;
+      const aim = playerAim(spell), mp = p.mp, sp = { ...spell, power: spell.power * mul };
+      if (turn) { const d = new THREE.Vector3(...aim.dir).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn); aim.dir = d.toArray(); aim.point = new THREE.Vector3(...aim.origin).addScaledVector(d, 20).toArray(); }
+      if (castSpell(p, sp, aim)) { p.mp = mp; if (label) UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 0.75, 0)), label, '#ffb0e0'); }
+    }, delay);
+    if (fxAfter.includes('twin')) again(380, 0, 1, 'もう一度!');
+    if (fxAfter.includes('fan')) { again(60, 0.3, fxAfter.fan || 0.5); again(120, -0.3, fxAfter.fan || 0.5); }
+    if (fxAfter.heal) G.fx.heal(p, fxAfter.heal, p, true);
+    fxAfter.length = 0;
     if (G.uq?.has('echo') && Math.random() < 0.25) setTimeout(() => { if (!p.alive || p.downed) return; const mp = p.mp; if (castSpell(p, spell, playerAim(spell))) { p.mp = mp; UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 0.75, 0)), '二度咲き!', '#ffb0e0'); } }, 420);
     if (spell.blood) { const cost = p.maxHp * 0.12; p.hp = Math.max(1, p.hp - cost); UI.floatText(p.pos, '-' + Math.round(cost) + ' 血誓', '#ff4040'); UI.hurt?.(cost); }
     questEvent('cast', { spell, tier: el.tier });
@@ -1348,7 +1393,7 @@ function pressAction(act, e) {
     case 'pageNext': flipPage(1); return;
     case 'pagePrev': flipPage(-1); return;
     case 'interact': interact(); return;
-    case 'jump': { const p = G.player; if (p.onGround && p.alive && !p.downed && (p.stamina ?? 100) >= JUMP_COST) { p.stamina = (p.stamina ?? 100) - JUMP_COST; p.staminaWait = 0.8; p.vy = 7.4; p.onGround = false; sfx.step(null); } return; }
+    case 'jump': { const p = G.player; if (p.onGround && p.alive && !p.downed && (p.stamina ?? 100) >= JUMP_COST) { p.stamina = (p.stamina ?? 100) - JUMP_COST; p.staminaWait = 0.8; p.vy = 7.4; p.onGround = false; sfx.step(null); G.fxEvent('jump'); } return; }
     case 'ambience': settings.ambVol = settings.ambVol >= 100 ? 0 : settings.ambVol >= 40 ? 100 : 40; applySettings(); saveSettings(); UI.log('環境音: ' + settings.ambVol + '%'); return;
     case 'tts': settings.npcVoice = !ttsOn(); setTTS(settings.npcVoice); saveSettings(); UI.log('NPC詠唱の読み上げ: ' + (ttsOn() ? 'ON' : 'OFF')); return;
   }
@@ -1568,18 +1613,31 @@ function updateTargetInfo() {
 function applyEquip() {
   const t = G.eqT = totals(BOOK.equip);
   G.uq = uniquesOf(BOOK.equip);                        // 身に着けているユニークな効果
+  G.fxList = activeFx(BOOK.equip);                     // 状態の間だけ働く効果
+  G.fxGens = activeGens(BOOK.equip);                   // 状態を発生させるきっかけ(栞と手袋)
+  G.blastMul = 1;
   const p = G.player; if (!p) return;
   p.maxMp = Math.max(30, 100 + t.maxMp); p.maxHp = 100 + t.maxHp;
   p.mp = Math.min(p.mp, p.maxMp); p.hp = Math.min(p.hp, p.maxHp);
   p.regenMul = Math.max(0.25, 1 + t.regen);
 }
-// 落ちる装備: 3回に1回ほどは、能力を持つ品(ユニーク)
+const fxAfter = [];   // 放った後に起きる属性の品の効果(もう一度・三又)
+// 状態(追い風・熱気・氷鎧・帯電・祝福・影纏い): いつまで発生しているかを、属性ごとに持つ
+G.fxOn = el => (G.player?.fxState?.[el] || 0) > (G.time || 0);
+function fxGrant(el, dur) {
+  const p = G.player, st = p.fxState ||= {};
+  if (!G.fxOn(el) && dur >= 1) UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 1.15, 0)), STATES[el].name, '#' + ELEMENTS[el].color.toString(16).padStart(6, '0'));
+  st[el] = Math.max(st[el] || 0, G.time + dur);
+}
+// きっかけ(跳ぶ・転移・殴られる・放つ・当たる・倒す)。els = その時の術の属性
+G.fxEvent = (type, els = null) => { for (const g of G.fxGens || []) if (g.when === type && (!els || els.includes(g.el))) fxGrant(g.el, g.dur); };
+// 落ちる装備: 5回に2回ほどは、能力を持つ品(ユニーク)
 const haveUq = () => [...Object.values(BOOK.equip || {}), ...(BOOK.bag || [])].filter(it => it?.uq).map(it => it.uq);
-function rollGear(floor) { return Math.random() < 0.3 ? rollUnique(haveUq()) : rollItem(floor); }
+function rollGear(floor) { return Math.random() < 0.4 ? rollUnique(haveUq(), Math.random, G.affinity) : rollItem(floor); }
 // ユニークな品を一つ手に入れる
 function findUnique(pos, delay = 0) {
   const have = [...Object.values(BOOK.equip || {}), ...(BOOK.bag || [])].filter(it => it?.uq).map(it => it.uq);
-  const it = rollUnique(have);
+  const it = rollUnique(have, Math.random, G.affinity);
   setTimeout(() => {
     grantGear(it, pos); saveBook(); sfx.learn?.(); G.shake = Math.max(G.shake || 0, 0.3);
     UI.banner(`ユニーク — ${it.name}`, `${statLines(it)[0]}  (数字キーで持ち、左クリックで装備)`, 7);
@@ -1589,12 +1647,55 @@ function findUnique(pos, delay = 0) {
 }
 // ユニークな効果のうち、時間で起きるもの(雷雲の外套)
 let stormT = 5;
+const AURA_ELS = ['fire', 'ice', 'thunder', 'holy', 'void', 'wind'];
+const auraBits = () => AURA_ELS.reduce((b, el, i) => b | (G.fxOn(el) ? 1 << i : 0), 0);
+function auraTick(m, bits, dt) {
+  if (!bits || !m.alive || m.downed) return;
+  m.auraT = (m.auraT || 0) + dt;
+  const n = Math.floor(m.auraT * 28); if (!n) return; m.auraT -= n / 28;
+  const me = m === G.player, base = m.pos, V = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (let k = 0; k < n; k++) for (let i = 0; i < 6; i++) {
+    if (!(bits & (1 << i))) continue;
+    const a = Math.random() * Math.PI * 2, r = (me ? 0.9 : 0.45) + Math.random() * 0.35, c = Math.cos(a), s = Math.sin(a), at = (h) => V(base.x + c * r, base.y + h, base.z + s * r);
+    switch (AURA_ELS[i]) {
+      case 'wind':    // 追い風: 体のまわりを巻いて昇る、淡い緑の筋
+        G.particles.emit(at(0.2 + Math.random() * 1.4), V(-s * 4.2, 0.9, c * 4.2), Math.random() < 0.5 ? 0xb8ffd8 : 0x7ad8a0, 0.17, 0.5); break;
+      case 'fire':    // 熱気: 足元から立ち昇る火の粉
+        G.particles.emit(at(0.05), V((Math.random() - 0.5) * 0.4, 1.8 + Math.random() * 1.4, (Math.random() - 0.5) * 0.4), Math.random() < 0.4 ? 0xffc060 : 0xff6a20, 0.14, 0.9); break;
+      case 'ice':     // 氷鎧: 体のそばに浮かんで、ゆっくり降りる氷の粒
+        G.particles.emit(at(0.6 + Math.random() * 1.2), V(-s * 0.5, -0.35, c * 0.5), Math.random() < 0.5 ? 0xe8f8ff : 0x8ad0f0, 0.18, 1.0); break;
+      case 'thunder': // 帯電: 短く弾ける紫の火花
+        G.particles.emit(at(0.3 + Math.random() * 1.4), V((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6), Math.random() < 0.5 ? 0xffffff : 0xb8a0ff, 0.12, 0.18); break;
+      case 'holy':    // 祝福: ゆっくり昇る金の光の粒
+        G.particles.emit(at(0.1 + Math.random() * 0.6), V(0, 0.75, 0), Math.random() < 0.5 ? 0xfff4c8 : 0xf0d890, 0.15, 1.4); break;
+      case 'void':    // 影纏い: 体へ吸い寄せられて沈む、暗い紫の靄
+        G.particles.emit(at(0.9 + Math.random() * 0.9), V(-c * 1.3, -0.7, -s * 1.3), Math.random() < 0.5 ? 0x9a5ae0 : 0x4a2a7a, 0.22, 0.8); break;
+    }
+  }
+}
 function updateUniques(dt) {
-  const p = G.player; if (!G.uq?.has('storm') || !p?.alive || p.downed) return;
+  const p = G.player;
+  if (p) { p.fxBits = auraBits(); for (const m of G.mages) auraTick(m, m === p ? p.fxBits : m.fxBits, dt); }
+  if (p?.alive && !p.downed) {
+    // 「〜している間」のきっかけ
+    if (G.fxGens?.length) {
+      const spd = Math.hypot(p.vel?.x || 0, p.vel?.z || 0);
+      const cond = { run: spd > 2.5, still: spd < 0.3, air: !p.onGround, low: p.hp <= 50, lowmp: p.mp <= 30, fullhp: p.hp >= p.maxHp - 0.5, fullmp: p.mp >= p.maxMp - 0.5, shield: p.shield > 0,
+        ally: () => G.mages.some(m => m !== p && m.alive && !m.downed && m.team === p.team && m.pos.distanceTo(p.pos) < 8), near: () => G.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 3 + e.radius), idle: G.time - (p.lastCastAt ?? -99) >= 6 };
+      for (const g of G.fxGens) { const c = cond[g.when]; if (typeof c === 'function' ? c() : c) fxGrant(g.el, g.when === 'idle' ? 1.5 : 0.4); }
+    }
+    // 状態の間ずっと働くもの
+    for (const f of G.fxList || []) {
+      if (f.need && !G.fxOn(f.need)) continue;
+      if (f.haste) p.status.haste = { t: 0.3 };
+      if (f.regenHp && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + f.regenHp * dt);
+    }
+  }
+  if (!G.uq?.has('storm') || !p?.alive || p.downed) return;
   stormT -= dt; if (stormT > 0) return; stormT = 5;
   const e = G.enemies.filter(o => o.alive && o.pos.distanceTo(p.pos) < 12).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0];
   if (!e) { stormT = 1; return; }
-  G.fx.bigImpact(e.pos.clone().setY((e.pos.y || 0) + 1), 0xb48cff, 0.9, ['thunder']); G.fx.damage(e, 35, [], p, { echo: true });
+  G.fx.bigImpact(e.pos.clone().setY((e.pos.y || 0) + 1), 0xb48cff, 0.9, ['thunder']); G.fx.damage(e, 35 * (G.blastMul || 1), [], p, { echo: true });
 }
 // 自分の術に装備の効果を乗せる
 function equipSpell(spell) {
@@ -1724,9 +1825,51 @@ function openInventory() {
   if (!G.player) return;
   releaseKeys(); invEl.classList.remove('hidden'); G.uiOpen = true;
   document.exitPointerLock?.();
+  // 道具欄(ホットバー)を、所持品の画面の上に出す(暗い幕の下に隠れないように、開いている間だけこちらへ移す)
+  const hb = $('hotbar'); if (hb && hb.parentNode !== invEl) { hotbarHome = hb.nextSibling; invEl.appendChild(hb); }
+  UI.renderHotbar();
   renderInventory();
 }
-function closeInventory(resume = true) { $('invTip').classList.add('hidden'); invEl.classList.add('hidden'); G.uiOpen = false; if (resume) resumeLock(); }
+let hotbarHome = null;
+// 所持品の画面を開いている間は、道具欄(ホットバー)をそのまま操作できる:
+//   左クリック = 使う・装備する / 右クリック = 足元に置く / 別の枠へ引きずる = 並べ替え
+{
+  const hb = $('hotbar'), slotOf = e => { const el = e.target.closest?.('[data-q]'); return el ? +el.dataset.q : -1; };
+  const keyAt = i => { const k = G.quick?.[i]; return k && G.inv[k] ? k : null; };
+  let from = -1;
+  hb.addEventListener('mousedown', e => { if (!invOpen() || e.button !== 0) return; from = slotOf(e); e.preventDefault(); });
+  hb.addEventListener('mouseup', e => {
+    if (!invOpen() || e.button !== 0) return;
+    const to = slotOf(e), a = from; from = -1;
+    if (a < 0 || to < 0) return;
+    if (a !== to) {            // 並べ替え(入れ替え)
+      [G.quick[a], G.quick[to]] = [G.quick[to], G.quick[a]];
+      if (G.held === 'item') G.heldSlot = G.heldSlot === a ? to : G.heldSlot === to ? a : G.heldSlot;
+      sfx.pickup?.();
+    } else {                   // 使う・装備する
+      const k = keyAt(to); if (!k) return;
+      if (k.startsWith('gear_')) equipItem(k.slice(5)); else activateItem(k);
+    }
+    $('invTip').classList.add('hidden'); UI.renderHotbar(); renderInventory();
+  });
+  hb.addEventListener('contextmenu', e => {
+    if (!invOpen()) return; e.preventDefault();
+    const k = keyAt(slotOf(e)); if (!k) return;
+    dropItem(k); $('invTip').classList.add('hidden'); UI.renderHotbar(); renderInventory();
+  });
+  hb.addEventListener('mousemove', e => {
+    if (!invOpen()) return;
+    const tip = $('invTip'), k = keyAt(slotOf(e));
+    if (!k) { tip.classList.add('hidden'); return; }
+    const it = k.startsWith('gear_') ? BOOK.bag.find(x => x.uid === k.slice(5)) : null;
+    tip.innerHTML = tipHtml(it ? { it } : { k }) + '<div class="hint">左クリック: ' + (it ? '装備する' : '使う') + ' / 右クリック: 足元に置く / 引きずる: 並べ替え</div>';
+    tip.classList.remove('hidden');
+    tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 16) + 'px'; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
+  });
+  hb.addEventListener('mouseleave', () => { if (invOpen()) $('invTip').classList.add('hidden'); });
+}
+function hotbarBack() { const hb = $('hotbar'), hud = $('hud'); if (hb && hud && hb.parentNode !== hud) hud.insertBefore(hb, hotbarHome && hotbarHome.parentNode === hud ? hotbarHome : null); }
+function closeInventory(resume = true) { hotbarBack(); $('invTip').classList.add('hidden'); invEl.classList.add('hidden'); G.uiOpen = false; if (resume) resumeLock(); }
 invEl.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { closeInventory(false); openBook(b.dataset.open); });
 
 invEl.addEventListener('click', e => { if (e.target === invEl) closeInventory(); });
@@ -2216,7 +2359,7 @@ function onNet(m) {
         r.netId = m.from; r.netPos = new THREE.Vector3(m.x, m.y || 0, m.z); G.mages.push(r);
       }
       if (m.lk) r.setLook(m.lk);
-      r.netPos.set(m.x, m.y || 0, m.z); r.yaw = m.yaw; r.hp = m.hp; r.shield = m.sh; r.downed = m.downed; r.alive = m.alive; r.kills = m.kills;
+      r.netPos.set(m.x, m.y || 0, m.z); r.yaw = m.yaw; r.hp = m.hp; r.shield = m.sh; r.downed = m.downed; r.alive = m.alive; r.kills = m.kills; r.fxBits = m.fs | 0;
       if (m.chant !== r.chantText) r.setChant(m.chant, m.n);
       break;
     }
@@ -2303,7 +2446,7 @@ function netTick(dt) {
   const p = G.player;
   if (netT <= 0) {
     netT = 1 / 12;
-    G.net.send({ t: 'st', id: p.id, name: p.name, lk: myLookStr(), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(3), hp: Math.round(p.hp), sh: Math.round(p.shield), chant: p.chantText, n: p.chantWords || 0, downed: p.downed, alive: p.alive, kills: p.kills });
+    G.net.send({ t: 'st', id: p.id, name: p.name, lk: myLookStr(), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(3), hp: Math.round(p.hp), sh: Math.round(p.shield), chant: p.chantText, n: p.chantWords || 0, downed: p.downed, alive: p.alive, kills: p.kills, fs: p.fxBits || 0 });
   }
   if (G.isHost && esT <= 0) {
     esT = 0.1;
@@ -2525,7 +2668,7 @@ function updatePlayer(dt) {
   updateBosses(dt);
   if (G.mut?.id === 'silence' && p.chanting && G.isHost) for (const e of G.enemies) if (e.alive && !e.aggro && e.pos.distanceTo(p.pos) < 26) { e.aggro = true; e.target = p; }
   updateGoals();
-  if (G.sanctuary && !G.sanctuaryGreeted && inSanctuary(p.pos)) { G.sanctuaryGreeted = true; UI.banner('聖域', '降り立った場所の結界。焚き火が残るあいだ傷と魔力が少しずつ癒える', 4.5); sfx.heal(p.pos); }
+  if (G.sanctuary && !G.sanctuaryGreeted && inSanctuary(p.pos)) { G.sanctuaryGreeted = true; UI.banner('聖域', '焚き火が残るあいだ、傷と魔力が癒え、魔物は入れない。追われたまま逃げ込むと、焚き火は早く尽きる', 5.5); sfx.heal(p.pos); }
   bob += dt * speed * 2.2;
   stepT -= dt * speed; if (stepT <= 0 && speed > 1 && p.onGround !== false) { stepT = 2.2; sfx.step(null, speed > 5.5 ? 'run' : 'walk'); }
   const eye = p.downed || !p.alive ? 0.4 : 1.62 + (opts.headBob ? Math.sin(bob) * 0.04 * Math.min(1, speed / 4) : 0);

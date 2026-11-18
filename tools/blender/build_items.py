@@ -1156,6 +1156,9 @@ def hand(key, curls, thumb, origin_off):
 
 
 roots += [chest(False), chest(True)]
+# 特別な品(ユニーク)は一品ずつ別の模型: tools/blender/unique_items.py
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'unique_items.py'), encoding='utf-8').read(), 'unique_items.py', 'exec'), globals())
+roots += U_ROOTS
 roots += [
     hand('hand_grip', ((0.95, 1.05, 0.8),) * 4, (0.9, 0.5), (0, -0.046, 0.075)),        # 太い物(瓶)を握る
     hand('hand_fist', ((1.35, 1.45, 1.1),) * 4, (1.1, 0.7), (0, -0.026, 0.06)),          # 細い物(小槌の柄)を握る

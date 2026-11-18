@@ -370,7 +370,7 @@ export class Enemy {
     if (this.type === 'dragon') return; // 専用AIが予兆・攻撃・反撃時間を管理する
     if (this.swing) { this.runSwing(dt); return; }
     // 目標選択
-    if (this.target && G.inSanctuary?.(this.target.pos)) { this.target = null; this.aggro = false; }
+    if (this.target && G.inSanctuary?.(this.target.pos)) this.target = null;
     if (!this.target || !this.target.alive || this.target.downed || Math.random() < dt * 0.5) {
       let best = null, bd = this.aggro ? 26 : this.keen ? 21 : 15; // 協力探索の魔物は遠くから気づく
       for (const m of G.mages) {

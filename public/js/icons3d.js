@@ -231,7 +231,7 @@ function blenderIcon(k) {
 }
 function blenderGear(it) {
   const col = it.stats?.elem ? EL_COL[it.stats.elem] : RAR_COL[it.rarity || 0];
-  const own = blender('gear_' + baseId(it)); if (own) return own; // それぞれの品の模型
+  const own = (it.uq && blender('gear_u_' + it.uq)) || blender('gear_' + baseId(it)); if (own) return own; // それぞれの品の模型(特別な品は一品ずつ)
   const key = { cover: 'cover', bookmark: 'bookmark', ring: 'ring' }[it.slot] || 'cloak';
   const o = blender(key); if (!o) return null;
   paint(o, 'gem', col, true);
@@ -289,7 +289,7 @@ export function icon3d(k) {
   const url = shoot(obj); cache.set(k, url); return url;
 }
 export function gear3d(it) {
-  const key = `g:${baseId(it) || it.slot + ':' + (it.stats?.elem || '') + ':' + it.rarity}`;
+  const key = `g:${it.uq ? 'u_' + it.uq : baseId(it) || it.slot + ':' + (it.stats?.elem || '') + ':' + it.rarity}`;
   if (cache.has(key)) return cache.get(key);
   if (!setup()) return null;
   const url = shoot(blenderGear(it) || gearModel(it)); cache.set(key, url); return url;

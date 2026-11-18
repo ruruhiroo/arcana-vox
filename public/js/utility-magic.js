@@ -37,6 +37,8 @@ export function castUtility(caster,spell,aim,local,fx) {
   if(kind==='blink') {
     if((caster.blinkUntil||0)>G.time){G.ui?.log('転移はまだ安定していない');return true;}
     p.copy(blinkDestination(caster,new THREE.Vector3(...aim.dir),spell.power));caster.blinkUntil=G.time+5;
+    // 置き土産の外套: 元いた場所が爆ぜる
+    if(caster===G.player&&G.uq?.has('decoy')){G.fx.bigImpact?.(old.clone().setY(old.y+1),0x9a5cff,1.4,['void']);for(const e of G.enemies)if(e.alive&&flat(e.pos,old)<4)G.fx.damage(e,60,[],caster,{echo:true});}
   } else if(kind==='recall') {
     if(insideArena(p)&&G.dungeon.arena.phase==='active'){G.ui?.log('封印の内側では帰還できない');return true;}
     if(G.enemies.some(e=>e.alive&&e.pos.distanceTo(p)<14)){G.ui?.log('近くに敵がいる。帰還に集中できない');return true;}

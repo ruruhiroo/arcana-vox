@@ -231,11 +231,11 @@ export function generate(seed, floor) {
     }
     if (i !== 0 && rm !== sanctRoom && rm !== portalRoom) {
       const room = rm.kind === 'room';
-      // 1部屋あたりの平均: 1層 約1.7体 → 5層 約2.9体 → 10層 約4.4体。1階層に30分ほどかける想定
-      const n = room ? Math.floor(1.5 + floor * 0.28 + (rm.cells.length > 30 ? 0.5 : 0) + r() * 1.3) : (r() < 0.25 + floor * 0.05 ? 1 : 0);
+      // 数は少なく、一体が手強い。1部屋あたりの平均: 1層 約1体 → 5層 約1.5体 → 10層 約2.2体
+      const n = room ? Math.floor(0.75 + floor * 0.14 + (rm.cells.length > 30 ? 0.3 : 0) + r() * 0.8) : (r() < 0.1 + floor * 0.02 ? 1 : 0);
       for (let k = 0; k < n; k++) {
         const type = pickEnemy(r, floor);
-        const pack = (type === 'ghoul' || type === 'bat') && room && floor >= 2 ? ri(1, Math.min(2, floor - 1)) : 0; // 群れ(2層から)
+        const pack = (type === 'ghoul' || type === 'bat') && room && floor >= 3 ? 1 : 0; // 屍食鬼と蝙蝠は二体組(3層から)
         for (let q = 0; q <= pack; q++) spawns.push({ pos: randomCellIn(rm), type });
       }
     }
@@ -267,7 +267,7 @@ export function generate(seed, floor) {
     }
   });
   // 魔物の数の上限 (重くなりすぎないように)。部屋の主は残す
-  const cap = 20 + floor * 3;     // 1層 23体 〜 10層 50体
+  const cap = Math.round(9 + floor * 1.4);     // 1層 10体 〜 10層 23体
   while (spawns.filter(x => !x.boss).length > cap) { const i = spawns.findIndex((x, k) => !x.boss && r() < 0.15); if (i >= 0) spawns.splice(i, 1); }
   for (const pl of plats) if (r() < 0.65) { const c = pick(pl.cells); chests.push(cellPos(c[0], c[1], 0.4)); }
   // 古文書(言霊の手掛かり): 毎階2〜3。書庫に置かれやすい

@@ -31,6 +31,15 @@ export const UNIQUES = [
   { uq: 'giant', slot: 'ring', bid: 'obsidian', name: '主殺しの指輪', text: '層の主と門番への傷が 1.5倍' },
   { uq: 'dice', slot: 'bookmark', bid: 'moon', name: '博打の栞', text: '術の威力が、放つたびに 0.5倍〜3倍のどれかになる' },
   { uq: 'storm', slot: 'cloak', bid: 'stargazer', name: '雷雲の外套', text: '5秒ごとに、近くの敵へ雷が落ちる(35 の傷)' },
+  { uq: 'decoy', slot: 'cloak', bid: 'hunter', name: '置き土産の外套', text: '転移すると、元いた場所が爆ぜる(周りの敵に 60 の傷)' },
+  { uq: 'share', slot: 'necklace', bid: 'silvercross', name: '分かち合いの首飾り', text: '自分を癒すと、近くの仲間も同じだけ癒える' },
+  { uq: 'verbose', slot: 'gloves', bid: 'leathergl', name: '長口上の手袋', text: '言霊を3つより多く重ねると、1つにつき術の威力 1.2倍' },
+  { uq: 'martyr', slot: 'bookmark', bid: 'raven', name: '道連れの栞', text: '倒れた瞬間、周りの敵すべてに 100 の傷' },
+  { uq: 'glass', slot: 'ring', bid: 'sapphire', name: '硝子の指輪', text: '敵に与える傷が 2倍。ただし敵から受ける傷も 2倍' },
+  { uq: 'overflow', slot: 'cover', bid: 'ebony', name: '満ちる装丁', text: '魔力が満ちている時に放つ術は、威力 2倍' },
+  { uq: 'killmana', slot: 'necklace', bid: 'fang', name: '糧の首飾り', text: '敵を倒すたびに、魔力が 25 戻る' },
+  { uq: 'lowhp', slot: 'cloak', bid: 'drake', name: '背水の外套', text: '生命が 30 以下の間、術の威力 2倍' },
+  { uq: 'medic', slot: 'gloves', bid: 'gauntlet', name: '起こし手の手袋', text: '倒れた仲間を、魔力を使わずに起こせる。起きた仲間の生命は 100' },
 ];
 // まだ持っていないユニークな品を一つ作る(全部持っていれば、どれかをもう一度)
 export function rollUnique(have = [], rng = Math.random) {

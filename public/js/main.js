@@ -424,11 +424,11 @@ function setupFloor(seed, floor, reset = false) {
   if (G.mode === 'coop') {
     const people = G.net ? Math.max(1, G.net.players?.size || 1) : 1;
     // ひとりなら控えめに、人数が増えるほど手強く
-    const hpMul = people > 1 ? 1.25 * (1 + 0.25 * (people - 1)) : 1.15, dmgMul = people > 1 ? 1.2 + 0.05 * (people - 1) : 1.15;
+    const hpMul = people > 1 ? 2.2 * (1 + 0.25 * (people - 1)) : 2.0, dmgMul = people > 1 ? 1.45 + 0.05 * (people - 1) : 1.4;
     // 仲間が多いほど群れも大きくなる(どの端末でも同じになるよう、層の種から決める)
     if (people > 1 && floor > 0) {
       const rnd = seeded(seed + 7177), base = G.enemies.filter(e => !e.boss);
-      const extra = Math.round(base.length * 0.35 * (people - 1));
+      const extra = Math.round(base.length * 0.25 * (people - 1));
       for (let k = 0; k < extra && base.length; k++) {
         const src = base[Math.floor(rnd() * base.length)];
         const pos = src.pos.clone().add(new THREE.Vector3((rnd() - 0.5) * 2.4, 0, (rnd() - 0.5) * 2.4));
@@ -504,7 +504,7 @@ function setupFloor(seed, floor, reset = false) {
   if (floor === 0) { G.goals = null; } else setupGoals(floor, {
     onGoal: g => { UI.log(`課題達成: ${g.text}`, '#b8f0c0'); sfx.pickup(); },
     onAllDone: () => {
-      const it = rollItem(G.floor + 1); grantGear(it); saveBook();
+      const it = rollGear(G.floor + 1); grantGear(it); saveBook();
       grantItem('ether',1); UI.renderHotbar();
       UI.banner('層の課題をすべて達成', `褒美: ${it.name}〔${RARITY[it.rarity].name}〕と魔力薬 — ${keyOf('inventory')} で確かめよ`, 5);
       sfx.learn();
@@ -629,7 +629,7 @@ function pickUp(k, fromNet = false) {
       setTimeout(() => UI.banner(`呪いの頁『${w.core}』`, `「${w.text}」 — ${w.meaning}`, 7), 1500);
     }
     if (Math.random() < 0.75 || G.tutorial || k.data?.rich) {
-      let it = rollItem(G.floor + (k.data?.rich ? 5 : 0));
+      let it = rollGear(G.floor + (k.data?.rich ? 5 : 0));
       // 得意属性の品が出やすい(属性違いの品なら、ときどき引き直す)
       for (let n = 0; n < 2 && G.affinity && it.stats.elem && it.stats.elem !== G.affinity && Math.random() < 0.6; n++) it = rollItem(G.floor + (k.data?.rich ? 5 : 0));
       grantGear(it); saveBook();
@@ -852,6 +852,7 @@ G.onEnemyKilled = (e, fromNet = false) => {
   if (e.lastSrc === G.player && !e.boss) {
     if (G.uq?.has('boom')) { G.fx.bigImpact(e.pos.clone().setY((e.pos.y || 0) + 1), 0xff6a20, 1.2, ['fire']); for (const o of G.enemies) if (o !== e && o.alive && o.pos.distanceTo(e.pos) < 4) G.fx.damage(o, 40, [], G.player, { echo: true }); }
     if (G.uq?.has('leech')) G.fx.heal(G.player, 10, G.player);
+    if (G.uq?.has('killmana')) { const pl = G.player; pl.mp = Math.min(pl.maxMp, pl.mp + 25); UI.floatText(pl.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), '魔力 +25', '#8ab0ff'); }
   }
   if (e.lastSrc === G.player && G.player.lastSpell) { questEvent('kill', { spell: G.player.lastSpell }); profUps(gainProf(G.player.lastSpell.elements, e.boss ? 20 : 5)); saveBook(); }
   // 大目標: 第3・6・9層の主は「封印の鍵頁」を落とし、第10層の番人を倒すと迷宮踏破
@@ -873,7 +874,7 @@ G.onEnemyKilled = (e, fromNet = false) => {
   // 言霊の欠片: 守護者は三つ、精鋭は一つ、ほかはごく稀に落とす
   if (e.type === 'dragon') items.push('shard', 'shard', 'shard'); else if (e.elite || e.boss) items.push('shard'); else if (Math.random() < 0.03) items.push('shard');
   const list = items.map(mat => ({ id: `L${G.netId || 0}_${lootCounter++}`, mat, x: e.pos.x + rand(-0.8, 0.8), y:e.pos.y, z: e.pos.z + rand(-0.8, 0.8) }));
-  if(e.boss||e.elite||G.floorStats?.kills===3||G.floorStats?.kills%6===0||Math.random()<.16){const gear=rollItem(G.floor);list.push({id:`L${G.netId||0}_${lootCounter++}`,mat:gearKey(gear),gear,x:e.pos.x,y:e.pos.y,z:e.pos.z});}
+  if(e.boss||e.elite||G.floorStats?.kills===2||G.floorStats?.kills%3===0||Math.random()<.2){const gear=rollGear(G.floor);list.push({id:`L${G.netId||0}_${lootCounter++}`,mat:gearKey(gear),gear,x:e.pos.x,y:e.pos.y,z:e.pos.z});}
   for (const l of list) addPickup(l.id, 'loot', new THREE.Vector3(l.x, l.y??e.pos.y, l.z), { mat: l.mat,gear:l.gear });
   G.net?.send({ t: 'loot', items: list });
 };
@@ -1070,6 +1071,12 @@ function finishChant(text, raw = text, rescued = null) {
     UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), `短縮魔術 威力${Math.round(m * 100)}%`, '#b8c4d8');
   }
   if (p.maxMp < spell.cost) { fizzle(`魔力の器が足りない — この術には上限 ${spell.cost} が要る(今 ${Math.round(p.maxMp)}。装備で広げられる)`); return; }
+  if (spell.elements.length) {
+    const extraWords = Math.max(0, (spell.words?.length || 0) - 3), say = (txt, col) => UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 0.95, 0)), txt, col);
+    if (G.uq?.has('verbose') && extraWords) { spell.power *= Math.pow(1.2, extraWords); say('長口上 ×' + Math.pow(1.2, extraWords).toFixed(1), '#e8d0a0'); }
+    if (G.uq?.has('overflow') && p.mp >= p.maxMp - 0.5) { spell.power *= 2; say('満ちる魔力 ×2', '#8ab0ff'); }
+    if (G.uq?.has('lowhp') && p.hp <= 30) { spell.power *= 2; say('背水 ×2', '#ff8a70'); }
+  }
   if (G.uq?.has('dice') && spell.elements.length) {
     const roll = [0.5, 0.5, 0.75, 1, 1, 1.5, 2, 3][Math.floor(Math.random() * 8)]; spell.power *= roll;
     UI.floatText(p.pos.clone().add(new THREE.Vector3(0, 0.75, 0)), roll >= 2 ? `大当たり ×${roll}!` : roll < 1 ? `はずれ ×${roll}` : `×${roll}`, roll >= 2 ? '#ffd76a' : roll < 1 ? '#a8a090' : '#e8dcc0');
@@ -1566,6 +1573,9 @@ function applyEquip() {
   p.mp = Math.min(p.mp, p.maxMp); p.hp = Math.min(p.hp, p.maxHp);
   p.regenMul = Math.max(0.25, 1 + t.regen);
 }
+// 落ちる装備: 3回に1回ほどは、能力を持つ品(ユニーク)
+const haveUq = () => [...Object.values(BOOK.equip || {}), ...(BOOK.bag || [])].filter(it => it?.uq).map(it => it.uq);
+function rollGear(floor) { return Math.random() < 0.3 ? rollUnique(haveUq()) : rollItem(floor); }
 // ユニークな品を一つ手に入れる
 function findUnique(pos, delay = 0) {
   const have = [...Object.values(BOOK.equip || {}), ...(BOOK.bag || [])].filter(it => it?.uq).map(it => it.uq);
@@ -1926,8 +1936,10 @@ function interact() {
   }
   { const dn = fallenNear(p);
     if (dn) {
-      if (p.mp < BIG_COST) { UI.log(`${dn.name}を起こすには魔力が${BIG_COST}要る(今 ${Math.floor(p.mp)})`, '#ff9a8a'); sfx.fizzle?.(p.pos); return; }
-      p.mp -= BIG_COST; G.fx.heal(dn, 30, p, false, true); sfx.heal?.(dn.pos); UI.log(`${dn.name}を起こした(魔力 −${BIG_COST})`, '#8dffb0'); return; } }
+      const free = G.uq?.has('medic');
+      if (!free && p.mp < BIG_COST) { UI.log(`${dn.name}を起こすには魔力が${BIG_COST}要る(今 ${Math.floor(p.mp)})`, '#ff9a8a'); sfx.fizzle?.(p.pos); return; }
+      if (!free) p.mp -= BIG_COST;
+      G.fx.heal(dn, free ? 100 : 30, p, false, true); sfx.heal?.(dn.pos); UI.log(free ? `${dn.name}を起こした(起こし手の手袋)` : `${dn.name}を起こした(魔力 −${BIG_COST})`, '#8dffb0'); return; } }
   if (coopInteract(p)) return;
   if (roomInteract(p)) return;
   if (gimmickInteract(p)) return;

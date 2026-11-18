@@ -380,6 +380,7 @@ export const FX = {
       this.damage(t, amount, elements, src, { ...opts, enchantHit: true });
       return this.damage(t, 10 * en.power, en.elements, src, { enchantHit: true, power: en.power, tier: 0 });
     }
+    if (G.uq?.has('glass') && !opts.uqGlass && amount > 0 && ((src === G.player && !t.isMage) || (t === G.player && src && !src.isMage))) { amount *= 2; opts = { ...opts, uqGlass: true }; }
     if (src === G.player && G.uq?.has('giant') && !t.isMage && (t.boss || t.guardian || t.type === 'dragon') && !opts.uqDone) { amount *= 1.5; opts = { ...opts, uqDone: true }; }
     if (t.isMage && t.kind === 'remote') { G.net?.send({ t: 'dmg', to: t.netId, amount, elements, src: src?.id, opts: { melee: opts.melee, dir: opts.dir?.toArray?.(), power: opts.power, tier: opts.tier, silent: opts.silent, fx: opts.fx } }); return; }
     if (t === G.player && src && !src.isMage && amount > 0 && !opts.silent) G.onEnemyHit?.(src); // 魔物の技(声を狂わせる など)
@@ -494,7 +495,8 @@ export const FX = {
   heal(t, amount, src, silent, revive = false) {
     if (!t || !t.alive || !t.isMage) return;
     if (t.downed && !revive && src === G.player) {
-      const extra = Math.max(0, BIG_COST - (src.lastSpell?.cost || 0));
+      const extra = G.uq?.has('medic') ? 0 : Math.max(0, BIG_COST - (src.lastSpell?.cost || 0));
+      if (G.uq?.has('medic')) amount = Math.max(amount, 100);
       if (src.mp < extra) { G.ui?.floatText(t.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), `蘇生には魔力が${BIG_COST}要る`, '#ff9a8a'); G.ui?.log(`蘇生には魔力が${BIG_COST}要る(足りない)`, '#ff9a8a'); return; }
       src.mp -= extra; revive = true;
     }
@@ -504,6 +506,8 @@ export const FX = {
       t.downed = false; t.hp = Math.max(25, amount); G.ui?.floatText(t.pos, '蘇生!', '#8dffb0');
       G.ui?.log(`${src?.name || '何者か'}が${t.name}を蘇生した`);
     } else t.hp = Math.min(t.maxHp, t.hp + amount);
+    // 分かち合いの首飾り: 自分を癒すと、近くの仲間も癒える
+    if (t === G.player && src === G.player && amount > 0 && G.uq?.has('share')) for (const m of G.mages) if (m !== t && m.alive && !m.downed && m.team === t.team && m.pos.distanceTo(t.pos) < 8) this.heal(m, amount, null, false);
     if (!silent) { G.ui?.floatText(t.pos, '+' + Math.round(amount), '#8dffb0'); for (let i = 0; i < 30; i++) G.particles.emit(t.pos.clone().add(new THREE.Vector3(rand(-0.6, 0.6), rand(0, 0.5), rand(-0.6, 0.6))), new THREE.Vector3(0, rand(1.5, 3), 0), 0x9dffb8, 0.35, 1.0); }
     if (t.kind === 'player') G.net?.send({ t: 'hp', hp: t.hp });
   },
@@ -521,6 +525,8 @@ export const FX = {
       bigImpact(t.pos.clone().setY((t.pos.y || 0) + 1), 0x9a5cff, 1.2, ['void']); G.net?.send({ t: 'hp', hp: t.hp });
       return;
     }
+    // 道連れの栞: 倒れた瞬間、周りの敵を巻き込む
+    if (t === G.player && G.uq?.has('martyr')) { bigImpact(t.pos.clone().setY((t.pos.y || 0) + 1), 0x9a3cff, 1.8, ['void']); for (const o of G.enemies) if (o.alive && o.pos.distanceTo(t.pos) < 8) this.damage(o, 100, [], t, { echo: true }); }
     if (t.isMage) {
       if (G.mode === 'coop') { t.downed = true; t.hp = 0; t.downT = 45; t.setChant(''); G.ui?.log(`${t.name}が倒れた — そばで調べるか癒息で起こせる(魔力100)`); }
       else { t.alive = false; t.hp = 0; t.respawnT = 6; t.setChant(''); if (src && src.isMage) src.kills++; G.ui?.log(`${src?.name || '迷宮'}が${t.name}を討ち取った`); }

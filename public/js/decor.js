@@ -770,6 +770,7 @@ export function buildDecor(dg, group) {
         if(solid)dg.solids.splice(dg.solids.indexOf(solid),1);
         const s=d.s||1,c=box.getCenter(new THREE.Vector3()),cos=Math.cos(d.rot||0),sin=Math.sin(d.rot||0);
         solid={x:d.pos.x+s*(c.x*cos+c.z*sin),z:d.pos.z+s*(-c.x*sin+c.z*cos),halfX:(box.max.x-box.min.x)*s/2,halfZ:(box.max.z-box.min.z)*s/2,cos,sin};dg.solids.push(solid);
+        if(box.max.y*s<=1.3)solid.top=d.pos.y+box.max.y*s; // 机・木箱など低い物は、跳んで上に乗れる
       }
     }
     if (b.hazard) dg.hazards.push({ type: b.hazard, pos: d.pos.clone(), group: b.g, alive: true, r: (b.hr || 1) * (d.s || 1), mat: b.mat, solid });

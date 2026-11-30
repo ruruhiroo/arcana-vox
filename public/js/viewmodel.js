@@ -1,5 +1,5 @@
 import { makeItemGrip, itemGripProfile } from './item-grip.js';
-import { makeBookHand, makeReachHand } from './fphand.js';
+import { makeBookHand, makeReachHand, handColor } from './fphand.js';
 // 一人称の手元: 片手で抱える魔導書(開いた頁に呪文が書かれている)
 // 頁は Canvas に描き、めくると書き換わる。右クリックで顔の前に掲げて読む。
 import * as THREE from 'three';
@@ -376,6 +376,39 @@ function makeToolRig() {
 // 右手に持った道具(魔晶・薬・巻物…どれでも)
 function makeHeldRig(){const root=new THREE.Group(),holder=new THREE.Group(),hand=new THREE.Group();root.add(holder,hand);root.visible=false;return {root,holder,hand,key:null};}
 
+// 武の構え: 両の拳。剣の型なら右手に剣を握る。色は体の色、帯と刃の光は属性の色
+function makeArmsRig() {
+  const root = new THREE.Group(); root.visible = false;
+  const skin = new THREE.MeshStandardMaterial({ color: 0x8a6ae0, roughness: 0.62 });
+  const band = new THREE.MeshStandardMaterial({ color: 0x35323a, roughness: 0.5, metalness: 0.3, emissive: 0xffffff, emissiveIntensity: 0 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x23232c, roughness: 0.35, metalness: 0.7 });
+  const edge = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const fist = sx => {
+    const g = new THREE.Group();
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), skin); palm.scale.set(1.02, 0.8, 1.0); g.add(palm);
+    const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.052, 4, 10), skin); fingers.rotation.z = Math.PI / 2; fingers.position.set(0, -0.002, -0.036); fingers.scale.set(1, 1, 1.15); g.add(fingers);   // 握り込んだ指(ひとかたまり)
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.04, 4, 8), skin); thumb.rotation.z = Math.PI / 2; thumb.position.set(-sx * 0.012, -0.024, -0.046); g.add(thumb);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 0.56, 12), skin); arm.rotation.x = Math.PI / 2 + 0.4; arm.position.set(sx * 0.012, -0.125, 0.29); g.add(arm);   // 腕は手前の下へ伸びる
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.011, 8, 20), band); wrap.rotation.x = 0.4; wrap.position.set(0, -0.026, 0.058); g.add(wrap);
+    return g;
+  };
+  const R = fist(1), L = fist(-1);
+  // 剣: 柄・鍔・刃。刃は +Y へ伸びる
+  const sword = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.13, 10), band); grip.position.y = -0.01;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.014, 0.024), steel); guard.position.y = 0.062;
+  const sh = new THREE.Shape([[0, 0], [0.032, 0.03], [0.025, 0.5], [0, 0.62], [-0.025, 0.5], [-0.032, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const bladeG = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: false }); bladeG.translate(0, 0, -0.004);
+  const blade = new THREE.Mesh(bladeG, steel); blade.position.y = 0.068;
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.008, 0.54), edge); glow.position.set(0, 0.36, 0.006);
+  const glow2 = glow.clone(); glow2.position.z = -0.006;
+  sword.add(grip, guard, blade, glow, glow2); sword.rotation.x = -Math.PI / 2 + 0.5;   // 握った手から、前上へ伸びる
+  R.add(sword);
+  root.add(R, L);
+  root.traverse(o => { o.renderOrder = 11; o.frustumCulled = false; });
+  return { root, R, L, sword, skin, band, edge, kind: 'fist' };
+}
+
 // Blender で作った手に差し替える(読み込めた後に呼ぶ)。仮の手(箱と筒)は隠す
 const PRIM_MATS = () => [skinMat, sleeveMat, cuffMat];
 function hidePrimHands(root) { const ms = PRIM_MATS(); root.traverse(o => { if (o.isMesh && ms.includes(o.material) && !o.userData.blHand) o.visible = false; }); }
@@ -405,7 +438,9 @@ export function buildViewModel(camera) {
   const drink = makeDrinkRig();
   drink.root.traverse(o => { o.renderOrder = 11; });
   camera.add(drink.root);
-  const st = { kick: 0, swap: 0, flip: 0, flipDir: 1, read: 0 };
+  const arms = makeArmsRig(); camera.add(arms.root);
+  let armsOn = false;
+  const st = { kick: 0, swap: 0, flip: 0, flipDir: 1, read: 0, sw: null, swSide: 1 };
   let bookEl = null, lastPage = null;
   // 誓った属性で装丁を変える: 革・箔・紋章の光・栞紐・詠唱の光
   function setElement(el) {
@@ -490,6 +525,7 @@ export function buildViewModel(camera) {
 
   function setHeld(which, key = null) {
     grim.root.visible = which === 'grimoire';
+    armsOn = which === 'arms'; if (!armsOn) st.sw = null;
     text.root.visible = which === 'textbook';
     heldRig.root.visible = which === 'item' && !!key;
     if (which === 'item' && key && heldRig.key !== key) {
@@ -546,11 +582,38 @@ export function buildViewModel(camera) {
     const wUp = updateTool(alive ? work : null, time);
     // 手に持った道具: 歩くと揺れる。飲む・掘る間は隠す
     if (heldRig.root.visible || heldRig.key) {
-      const show = grim.root.visible === false && text.root.visible === false && heldRig.key && dUp === 0 && !work && alive;
+      const show = !armsOn && grim.root.visible === false && text.root.visible === false && heldRig.key && dUp === 0 && !work && alive;
       heldRig.root.visible = !!show;
       heldRig.root.position.set(0.24 + Math.cos(bob * 0.5) * 0.01, -0.26 + Math.abs(Math.sin(bob * 0.5)) * 0.01 - st.swap * 0.2 - st.kick * 0.05, -0.48);
       heldRig.root.rotation.set(-0.25 - st.kick * 0.6, -0.35, 0.08);
       heldRig.holder.rotation.y = 0;
+    }
+    // 武の構え: 拳は引いてから突き出す。剣は振りかぶってから斜めに斬り下ろす
+    arms.root.visible = armsOn && alive && dUp === 0 && !work;
+    if (arms.root.visible) {
+      const sw = st.sw; let back = 0, fwd = 0, side = 1;
+      if (sw) {
+        sw.t += dt; const u = sw.t / sw.dur; side = sw.side;
+        if (u >= 1) st.sw = null;
+        else if (u < 0.3) back = ease(u / 0.3);
+        else if (u < 0.5) { const s = ease((u - 0.3) / 0.2); back = 1 - s; fwd = s; }
+        else fwd = 1 - ease((u - 0.5) / 0.5);
+      }
+      const bobX = Math.cos(bob * 0.5) * 0.008, bobY = Math.abs(Math.sin(bob * 0.5)) * 0.01 - st.swap * 0.25;
+      const sword = arms.kind === 'sword';
+      if (sword) side = 1;   // 剣はいつも右上から左下へ
+      for (const [h, sx] of [[arms.R, 1], [arms.L, -1]]) {
+        const act = sword ? sx === 1 : sx === side, b = act ? back : 0, f = act ? fwd : 0, guard = act ? 0 : fwd;
+        if (sword && sx === 1) {
+          h.position.set(0.23 + bobX + b * 0.1 - f * 0.36 * side, -0.27 + bobY + b * 0.27 + f * 0.04, -0.48 + b * 0.12 - f * 0.2);
+          // 手首は大きく回さず(腕が下から伸びたままになるように)、剣のほうを振る
+          h.rotation.set(-0.1 + b * 0.25 + f * 0.1, 0.3 + f * 0.5, -0.1);
+          arms.sword.rotation.set(-Math.PI / 2 + 0.5 + b * 1.3 - f * 1.0, 0, -b * 0.4 + f * 1.0);
+        } else {
+          h.position.set(sx * (0.24 + bobX) + b * sx * 0.07 - f * sx * 0.15, -0.25 + bobY + b * 0.04 + f * 0.1 - guard * 0.03, -0.47 + b * 0.2 - f * 0.38 + guard * 0.05);
+          h.rotation.set(-0.1 + b * 0.4 + f * 0.15, sx * 0.3 + f * sx * 0.2 - b * sx * 0.15, sx * 0.2 - f * sx * 0.2);   // 腕は外の下から伸びる
+        }
+      }
     }
     st.swap = Math.max(st.swap, dUp * 0.9, wUp * 0.9);
     st.kick = Math.max(0, st.kick - dt * 4);
@@ -610,6 +673,10 @@ export function buildViewModel(camera) {
     },
     debug: { get held() { return heldRig; }, get drink() { return drink; }, get tool() { return tool; } },
     kick() { st.kick = 1; },
+    // 武の見た目(kind = 'fist' | 'sword'、color = 属性の色。無ければ光らない)と、一振り
+    setArms(kind, color) { arms.kind = kind; arms.sword.visible = kind === 'sword'; arms.skin.color.copy(handColor).multiplyScalar(0.7); arms.band.emissive.setHex(color ?? 0x000000); arms.band.emissiveIntensity = color == null ? 0 : 0.45; arms.edge.color.setHex(color ?? 0xffffff); },
+    swing(dur) { st.swSide = -st.swSide; st.sw = { t: 0, dur: Math.max(0.16, dur), side: st.swSide }; },
+    get arms() { return arms; },
     useKick() { st.kick = 1; }, swap() { st.swap = 1; }, flip(dir) { st.flip = 1; st.flipDir = dir; },
   };
 }

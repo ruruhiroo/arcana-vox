@@ -121,9 +121,14 @@ export function generate(seed, floor) {
       }
     };
     // 部屋の中ほどに、列をそろえて置く
+    //   市松に置くと斜めに連なって壁のようになり、通れない。物の長い向きに沿った「列」にして、
+    //   列と列の間は一升あけ、列の途中にも横切る切れ目を入れる
     const rows = (type, list, every = 2, rot = 0) => {
+      if (!list.length) return;
+      const alongX = Math.abs(Math.sin(rot)) < 0.5, x0 = Math.min(...list.map(c => c[0])), y0 = Math.min(...list.map(c => c[1]));
       for (const [xx, yy] of list) {
-        if ((xx + yy) % every || used.has(xx + ',' + yy)) continue;
+        const a = alongX ? xx - x0 : yy - y0, b = alongX ? yy - y0 : xx - x0;   // a = 列に沿った位置, b = 列をまたぐ位置
+        if (b % every || (every >= 3 ? a % 2 : a % 3 === 2) || used.has(xx + ',' + yy)) continue;
         used.add(xx + ',' + yy);
         decor.push({ type, pos: new THREE.Vector3((xx + 0.5) * CELL, hgt[yy * W + xx] || 0, (yy + 0.5) * CELL), rot, s: 1 });
       }
@@ -310,7 +315,7 @@ export function generate(seed, floor) {
   const coopEvents = [];
   const evUsed = new Set(evRooms.slice(0, Math.max(2, Math.round(evRooms.length * 0.5))));
   const coopRooms = evRooms.filter(rm => !evUsed.has(rm) && rm.cells.length >= 16);
-  const CO = [['plates', 3], ['chorus', 2], ['relay', 3], ['orb', floor >= 2 ? 2.5 : 0]];
+  const CO = [['plates', 3], ['chorus', 2], ['relay', 3], ['orb', floor >= 2 ? 2.5 : 0], ['oath', 3], ['whisper', 2.5]];
   const spread = (list, n, gap) => { const pool = list.slice(), out = []; for (let k = 0; k < 60 && out.length < n && pool.length; k++) { const c = pool[Math.floor(r() * pool.length)]; if (out.some(o => Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) < gap)) continue; out.push(c); used.add(c[0] + ',' + c[1]); } return out; };
   for (const rm of coopRooms.slice(0, floor === 0 ? 0 : 1 + (r() < 0.55 ? 1 : 0))) {
     const freeIn = floorCellsIn(rm).filter(([xx, yy]) => !used.has(xx + ',' + yy) && !(xx === rm.cx && yy === rm.cy));
@@ -319,6 +324,8 @@ export function generate(seed, floor) {
     for (const [t, w] of CO) if ((v -= w) <= 0) { type = t; break; }
     if (type === 'plates') { const s = spread(inner.length >= 4 ? inner : freeIn, 4, 2); if (s.length >= 2) coopEvents.push({ type, spots: s.map(c => cellPos(c[0], c[1])) }); }
     else if (type === 'relay') { const s = spread(freeIn, 7, 3); if (s.length >= 3) coopEvents.push({ type, spots: s.map(c => cellPos(c[0], c[1])) }); }
+    else if (type === 'whisper') { const s = spread(freeIn, 5, 3); if (s.length >= 5) { const far = s.map((c, j) => [j, s.reduce((a, o) => a + Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]), 0)]).sort((a, b) => b[1] - a[1])[0][0], st = s.splice(far, 1)[0]; coopEvents.push({ type, pos: cellPos(st[0], st[1]), spots: s.map(c => cellPos(c[0], c[1])) }); } }   // いちばん離れた所が読み台
+    else if (type === 'oath') { const s = spread(inner.length >= 4 ? inner : freeIn, 4, 2); if (s.length >= 4) coopEvents.push({ type, spots: s.map(c => cellPos(c[0], c[1])) }); }
     else if (type === 'chorus') coopEvents.push({ type, pos: cellPos(rm.cx, rm.cy) });
     else {
       const c = spread(inner.length ? inner : freeIn, 1, 1)[0]; if (!c) continue;
@@ -549,8 +556,10 @@ function blockedByObstacle(x, z, r, team) {
   return false;
 }
 
-function blockedBySolid(x, z, r) {
+// feet = 足元の高さ。低い家具(top がある物)は、足元がその上面より上なら、ぶつからない(跳んで乗れる)
+function blockedBySolid(x, z, r, feet = 0) {
   for (const s of G.dungeon?.solids || []) {
+    if (s.top !== undefined && feet >= s.top - 0.06) continue;
     const dx=x-s.x,dz=z-s.z;
     if(s.halfX!==undefined){const lx=dx*s.cos-dz*s.sin,lz=dx*s.sin+dz*s.cos;
       if(Math.hypot(Math.max(0,Math.abs(lx)-s.halfX),Math.max(0,Math.abs(lz)-s.halfZ))<r)return true;
@@ -582,8 +591,19 @@ export function findFreePosition(origin, radius=.4, {room=null, occupied=[], max
   return null;
 }
 
-export function collides(x, z, r, team) {
-  return isWallAt(x - r, z - r) || isWallAt(x + r, z - r) || isWallAt(x - r, z + r) || isWallAt(x + r, z + r) || blockedByObstacle(x, z, r, team) || blockedBySolid(x, z, r) || arenaDoorCollision(x,z,r);
+// 低い家具の上に立てる高さ。足元(feet)より少し上までの上面だけを返す(下から突き上げられはしない)。無ければ -Infinity
+export function standTop(x, z, r, feet) {
+  let top = -Infinity;
+  for (const s of G.dungeon?.solids || []) {
+    if (s.top === undefined || s.top > feet + 0.3 || s.top <= top) continue;
+    const dx = x - s.x, dz = z - s.z, lx = dx * s.cos - dz * s.sin, lz = dx * s.sin + dz * s.cos;
+    if (Math.abs(lx) < s.halfX + r && Math.abs(lz) < s.halfZ + r) top = s.top;
+  }
+  return top;
+}
+
+export function collides(x, z, r, team, feet = 0) {
+  return isWallAt(x - r, z - r) || isWallAt(x + r, z - r) || isWallAt(x - r, z + r) || isWallAt(x + r, z + r) || blockedByObstacle(x, z, r, team) || blockedBySolid(x, z, r, feet) || arenaDoorCollision(x,z,r);
 }
 
 // step: 一度に越えられる段差 (魔物はよじ登れるので大きい)
@@ -593,8 +613,8 @@ export function moveWithCollision(pos, dx, dz, r, team, step = STEP) {
   const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.2));
   for(let i=0;i<n;i++){
     // 既にめり込んでいる(落ちた先の段の縁・柱や家具の中)時は、体の幅を見ると一歩も動けなくなる。中心だけで判定して抜け出させる
-    const inSolid=collides(pos.x,pos.z,r,team), onLedge=tooHigh(pos.x,pos.z,r,feet,step);
-    const hit=(x,z)=>inSolid?isWallAt(x,z):collides(x,z,r,team), high=(x,z)=>tooHigh(x,z,onLedge?0:r,feet,step);
+    const inSolid=collides(pos.x,pos.z,r,team,feet), onLedge=tooHigh(pos.x,pos.z,r,feet,step);
+    const hit=(x,z)=>inSolid?isWallAt(x,z):collides(x,z,r,team,feet), high=(x,z)=>tooHigh(x,z,onLedge?0:r,feet,step);
     const free=(x,z)=>!arenaBlocksMove(pos,{x,z},r,team)&&!hit(x,z)&&!high(x,z);
     const x0=pos.x,z0=pos.z;
     if(free(pos.x+dx/n,pos.z))pos.x+=dx/n;

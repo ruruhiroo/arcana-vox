@@ -433,6 +433,7 @@ export const FX = {
     if (t.resistElem && elements.includes(t.resistElem)) a *= 0.35; // 鏡の魔導師: 写し取った属性
     if (!mouthStagger && t.vulnUntil > (G.time || 0)) a *= 1.6; // Interrupt hit already received the same exposure bonus.
     if (t.status?.stigma) a *= 1.25; // 聖痕
+    if (src === G.player && G.affinity === 'ice' && !t.isMage && (t.status?.frozen || t.status?.slow || t.status?.bound || t.stun > 0)) a *= 1.3; // 氷の封じ手: 動けない敵に強い
     if (t.status?.cursed) a *= 1.25; // 付与の呪い
     if (!opts.silent) a *= spellMult(src, elements) * takenMult(t); // 部屋の場の力(鍛冶場の炉の熱、祭祀場の陣…)
     // 連携: 別の魔導師が、違う属性で4秒以内に続けて当てると傷が増える(仲間と属性を散らすほど強い)
@@ -519,7 +520,8 @@ export const FX = {
   heal(t, amount, src, silent, revive = false) {
     if (!t || !t.alive || !t.isMage) return;
     if (t.downed && !revive && src === G.player) {
-      const extra = G.uq?.has('medic') ? 0 : Math.max(0, BIG_COST - (src.lastSpell?.cost || 0));
+      const need = G.affinity === 'holy' ? Math.round(BIG_COST / 2) : BIG_COST;   // 聖の癒し手は半分
+      const extra = G.uq?.has('medic') ? 0 : Math.max(0, need - (src.lastSpell?.cost || 0));
       if (G.uq?.has('medic')) amount = Math.max(amount, 100);
       if (src.mp < extra) { G.ui?.floatText(t.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), `蘇生には魔力が${BIG_COST}要る`, '#ff9a8a'); G.ui?.log(`蘇生には魔力が${BIG_COST}要る(足りない)`, '#ff9a8a'); return; }
       src.mp -= extra; revive = true;

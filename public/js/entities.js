@@ -18,9 +18,9 @@ const SCRIBE_SPELLS = ['汝に 紅蓮 穿槍', '汝に 氷獄 天雨', '汝に �
 let RUNE_TEX = null, GLOW_TEX = null;
 
 // ---------- 魔導師 ----------
-function mageMesh(color, look = null) {
+function mageMesh(color, look = null, el = null, gear = null) {
   // 他の魔導師の姿は、単純な形を組んで作る(companion.js)。look = 持ち主が選んだ姿。描画の無い環境(試験)では下の作り方へ落ちる
-  try { return makeCompanion(look || color); } catch { /* 下へ */ }
+  try { return makeCompanion(look || color, el, gear); } catch { /* 下へ */ }
   // Blender で彫った魔導師(models/mage.glb)があればそれを使い、衣と杖の結晶を持ち主の色に染める
   const forged = makeModel('mage');
   if (forged) {
@@ -66,12 +66,12 @@ function mageMesh(color, look = null) {
 
 export class Mage {
   // 持ち主が選んだ姿(文字列)に作り替える。同じ姿なら何もしない
-  setLook(str) {
-    if (!this.model || !str || str === this.lookStr) return;
+  setLook(str, el = null, gear = null) {
+    if (!this.model || !str || (str === this.lookStr && el === (this.lookEl ?? null) && gear === (this.lookGear ?? null))) return;
     const look = parseLook(str); if (!look) return;
-    this.lookStr = str; this.color = lookColor(look).getHex();
+    this.lookStr = str; this.lookEl = el; this.lookGear = gear; this.color = lookColor(look).getHex();
     const old = this.model; this.root.remove(old); old.traverse(o => { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); });
-    this.model = mageMesh(this.color, look); this.root.add(this.model);
+    this.model = mageMesh(this.color, look, el, gear); this.root.add(this.model);
     this.circle?.material.color.set(this.color);
   }
   constructor({ id, name, kind, team, color = 0x2a3a6a, pos }) {

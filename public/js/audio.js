@@ -148,18 +148,24 @@ export const sfx = {
   ward(pos) { if (!ctx) return; tone(330, 0.8, { type: 'triangle', gain: 0.15, to: 440, pos }); },
   hit(pos) { if (!ctx) return; noise(0.15, { freq: 1800, gain: 0.4, pos }); tone(180, 0.15, { type: 'square', gain: 0.12, to: 80, pos }); },
   hurt() { if (!ctx) return; tone(120, 0.3, { type: 'sawtooth', gain: 0.25, to: 60 }); noise(0.2, { freq: 600, gain: 0.3 }); },
+  // 拳・剣を振る音。当たれば低い手応えが付く
+  swing(hit, sword, hitOnly) {
+    if (!ctx) return;
+    if (!hitOnly) noise(sword ? 0.16 : 0.1, { freq: sword ? 1500 : 800, sweep: sword ? 500 : 300, type: 'bandpass', q: 0.9, gain: 0.1, attack: 0.02 });
+    if (hit) { tone(sword ? 150 : 95, 0.14, { gain: 0.16, to: 55, attack: 0.008 }); noise(0.06, { freq: sword ? 2400 : 600, type: 'bandpass', q: 0.8, gain: 0.08, attack: 0.006 }); }
+  },
   fizzle(pos) { if (!ctx) return; noise(0.4, { freq: 2000, type: 'highpass', gain: 0.2, pos }); tone(300, 0.3, { gain: 0.1, to: 120, pos }); },
   pickup() { if (!ctx) return; tone(990, 0.15, { gain: 0.15 }); setTimeout(() => tone(1480, 0.2, { gain: 0.12 }), 80); },
   learn() { if (!ctx) return; [392, 523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.8, { type: 'triangle', gain: 0.1 }), i * 110)); },
   step(pos, kind = 'walk') {
     if (!ctx) return;
     stepSide = !stepSide;
-    const v = kind === 'land' ? 2.2 : kind === 'run' ? 1.35 : 1, r = 0.85 + Math.random() * 0.3, own = !pos;
+    const v = kind === 'land' ? 1.8 : kind === 'run' ? 1.25 : 1, r = 0.85 + Math.random() * 0.3, own = !pos;
     const at = pos || { x: listenerPos.x + (stepSide ? 0.25 : -0.25), y: 0, z: listenerPos.z };
-    tone((kind === 'land' ? 70 : 105) * r, 0.09, { gain: 0.16 * v * (own ? 1 : 1.4), to: 48, pos: at, attack: 0.002 });          // かかと
-    tone(310 * r, 0.035, { type: 'triangle', gain: 0.05 * v, to: 180, pos: at, attack: 0.001 });                                 // 石に当たる硬さ
-    noise(0.022, { freq: 1500 + Math.random() * 900, type: 'bandpass', q: 1.2, gain: 0.07 * v, attack: 0.001, pos: at });        // 靴底
-    if (kind !== 'land') setTimeout(() => { try { noise(0.03, { freq: 2600 + Math.random() * 800, type: 'bandpass', q: 1.5, gain: 0.025 * v, attack: 0.004, pos: at }); } catch {} }, 55 + Math.random() * 25);   // つま先が続く
+    // 立ち上がりをゆるくして、弾けるような硬い音にしない(低い「とん」と、布の擦れ)
+    tone((kind === 'land' ? 62 : 84) * r, 0.12, { gain: 0.075 * v * (own ? 1 : 1.4), to: 50, pos: at, attack: 0.016 });          // かかと
+    noise(0.07, { freq: 520 + Math.random() * 260, type: 'bandpass', q: 0.7, gain: 0.04 * v, attack: 0.014, pos: at });          // 靴底
+    if (kind !== 'land') setTimeout(() => { try { noise(0.05, { freq: 1100 + Math.random() * 400, type: 'bandpass', q: 0.8, gain: 0.014 * v, attack: 0.012, pos: at }); } catch {} }, 55 + Math.random() * 25);   // つま先が続く
   },
   // 一節を唱え切るたびに上がっていく和音
   stage(n) { if (!ctx) return; const f = 330 * Math.pow(2, (n * 3) / 12); tone(f, 0.9, { type: 'triangle', gain: 0.09, attack: 0.01 }); tone(f * 1.5, 0.7, { type: 'sine', gain: 0.05, attack: 0.02 }); },

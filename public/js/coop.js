@@ -3,6 +3,8 @@
 //   合唱の封印 : 封印の円の中で、仲間と声を合わせて4秒以内に術を放つ(ひとりなら15秒のうちに二度)
 //   刻の燭台   : 一つ灯すと時が動き出す。時が尽きる前にすべてを灯す(どの属性の術でも灯る)
 //   呪いの宝珠 : 宝珠を遠くの封印台まで運ぶ。持つと足が重く、時が尽きると爆ぜる。仲間に渡すと時が延びる
+//   口伝の錠   : 読み台に立つ者にだけ、柱に当てる順が見える。声で伝えて仲間が当てる(ひとりなら覚えて当てる)
+//   誓いの碑   : 四本の柱。最初に術を当てた者の誓った属性で、謎の中身が変わる(六通り)
 import * as THREE from 'three';
 import { G } from './state.js';
 import { glowSprite } from './textures.js';
@@ -96,6 +98,51 @@ export function buildCoop(d, scene) {
       e.altRing = ring; e.holder = null; e.time = 0;
       // 時間: 封印台までの距離から(人数が多いほど、渡し合いで延ばす前提で少し短い)
       e.limit = Math.round(Math.min(45, Math.max(18, flat(ev.pos, ev.target) * 0.55 + 8)) - (n > 1 ? 3 : 0));
+    } else if (ev.type === 'oath') {
+      // 眠る四本の柱。最初に術を当てた者の誓った属性で、謎の中身が決まる
+      e.el = null; e.st = null; e.cdT = 0; e.seed = ((d.seed | 0) * 31 + i * 977) >>> 0; e.flash = ev.spots.map(() => -9);
+      e.pillars = ev.spots.map(p => {
+        const g = new THREE.Group();
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 1.5, 6), m.stone); post.position.y = 0.75;
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshStandardMaterial({ color: 0x4a4650, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3, flatShading: true })); gem.position.y = 1.78; gem.scale.y = 1.5;
+        const rune = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 4), runeMat(0x8a8690)); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.03;
+        const flame = sprite(0xffffff, 1.3, 0); flame.position.y = 1.8;
+        // 印(数を示す、柱を巡る粒)・灯の数(柱の上に積む光)・風見の針
+        const pips = new THREE.Group(); pips.position.y = 0.6;
+        const cnt = [0, 1, 2].map(j => { const s = sprite(0xffffff, 0.42, 0); s.position.y = 2.3 + j * 0.3; return s; });
+        const needle = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.9, 4), m.iron); needle.rotation.x = Math.PI / 2; needle.position.z = 0.2;
+        const vane = new THREE.Group(); vane.position.y = 2.25; vane.add(needle); vane.visible = false;
+        g.add(post, gem, rune, flame, pips, vane, ...cnt); g.position.copy(p); add(g);
+        (d.solids ||= []).push({ x: p.x, z: p.z, r: 0.32 });
+        return { g, gem, rune, flame, pips, cnt, vane };
+      });
+      e.addObj = add;
+    } else if (ev.type === 'whisper') {
+      // 口伝の錠: 読み台に立つ者にだけ順が見える。印の数で呼び合い、柱に術を当てる
+      e.cdT = 0; e.seed = ((d.seed | 0) * 53 + i * 613) >>> 0; e.tries = 0; e.pos2 = 0; e.flash = ev.spots.map(() => -9);
+      e.len = n > 1 ? 6 : 4;
+      const col = 0xe8c070;
+      e.pillars = ev.spots.map((p, k) => {
+        const g = new THREE.Group();
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 1.5, 6), m.stone); post.position.y = 0.75;
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.3, flatShading: true })); gem.position.y = 1.78; gem.scale.y = 1.5;
+        const rune = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 4), runeMat(col)); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.03;
+        const flame = sprite(col, 1.3, 0); flame.position.y = 1.8;
+        const pips = new THREE.Group(); pips.position.y = 0.6;
+        for (let j = 0; j <= k; j++) { const pip = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), new THREE.MeshBasicMaterial({ color: col })); const a = j / (k + 1) * Math.PI * 2; pip.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42); pips.add(pip); }   // 印は 1〜4
+        g.add(post, gem, rune, flame, pips); g.position.copy(p); add(g);
+        (d.solids ||= []).push({ x: p.x, z: p.z, r: 0.32 });
+        return { g, gem, rune, flame, pips };
+      });
+      // 読み台: 低い石の台と、開いた石板
+      const st = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.14, 8), m.dark); base.position.y = 0.07;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 32), runeMat(col)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; ring.material.opacity = 0.6;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), m.stone); slab.position.set(0, 1.05, -0.75); slab.rotation.x = 0.5;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.0, 6), m.iron); leg.position.set(0, 0.5, -0.75);
+      const glow = sprite(col, 1.6, 0.5); glow.position.set(0, 1.3, -0.75);
+      st.add(base, ring, slab, leg, glow); st.position.copy(ev.pos); add(st);
+      e.standRing = ring;
     }
     gims.push(e);
   });
@@ -190,6 +237,125 @@ function boomOrb(e, local) {
   if (local) G.net?.send({ t: 'coop', i: e.i, a: 'boom' });
 }
 
+// ---------------- 誓いの碑: 誓った属性ごとの謎 ----------------
+//   火 … 導火の順(印の少ない順に灯す) / 氷 … 氷鏡(つながった柱も一緒に凍る・解ける。すべて凍らせる) / 雷 … 稲光の記憶(光った順に当てる)
+//   聖 … 祈りの数(印と同じ数まで灯を増やす) / 闇 … 偽りの灯(偽りの灯だけを消す) / 風 … 風見(つながった風見も一緒に回る。向きを揃える)
+const OATH_COL = { fire: 0xff7a2a, ice: 0xa8e0ff, thunder: 0xffe36a, holy: 0xfff0b8, void: 0x8a4ae0, wind: 0x9af0c8 };
+const OATH_TEXT = {
+  fire: ['導火の順', '柱を巡る印の数が少ない順に、術を当てて灯せ(順を違えるとすべて消える)'],
+  ice: ['氷鏡', '術を当てると、その柱と、光の筋でつながった先の柱が凍る・解ける。すべて凍らせよ'],
+  thunder: ['稲光の記憶', '柱が光る順を覚え、同じ順に術を当てよ'],
+  holy: ['祈りの数', '術を当てるたびに柱の上の灯が一つ増える(三つの次は消える)。柱を巡る印と同じ数に揃えよ'],
+  void: ['偽りの灯', '偽りの灯だけを術で消せ。偽りの灯は、足元の輪が光らない(真の灯を消すとすべて灯り直す)'],
+  wind: ['風見', '術を当てると、その風見と、光の筋でつながった先の風見が回る。すべて同じ向きに揃えよ'],
+};
+const rng = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+function wakeOath(e, el, local) {
+  if (e.el || e.done || !OATH_COL[el]) return;
+  e.el = el;
+  const K = e.pillars.length, r = rng((e.seed + el.charCodeAt(0) * 7919) >>> 0), ri = n => Math.floor(r() * n), st = e.st = {}, col = OATH_COL[el];
+  // 柱をひと巡りにつなぐ順(氷・風で使う。火は灯す順)
+  const ord = [...Array(K).keys()]; for (let i = K - 1; i > 0; i--) { const j = ri(i + 1); [ord[i], ord[j]] = [ord[j], ord[i]]; }
+  e.link = []; ord.forEach((k, i) => { e.link[k] = ord[(i + 1) % K]; });
+  const flip = k => { st.on[k] = !st.on[k]; st.on[e.link[k]] = !st.on[e.link[k]]; };
+  if (el === 'fire') { st.num = []; ord.forEach((k, i) => { st.num[k] = i + 1; }); st.next = 1; st.on = Array(K).fill(false); }
+  if (el === 'ice') { st.on = Array(K).fill(true); do for (let i = 0; i < 5; i++) flip(ri(K)); while (st.on.every(Boolean)); }
+  if (el === 'thunder') { st.seq = []; for (let i = 0; i < K; i++) { let k; do k = ri(K); while (k === st.seq[i - 1]); st.seq.push(k); } st.pos = 0; st.t0 = G.time + 1; st.last = 0; }
+  if (el === 'holy') { st.goal = e.pillars.map(() => 1 + ri(3)); st.cnt = Array(K).fill(0); }
+  if (el === 'void') { st.fake = Array(K).fill(false); st.fake[ri(K)] = true; if (r() < 0.5) st.fake[ri(K)] = true; st.on = Array(K).fill(true); }
+  if (el === 'wind') { st.turn = Array(K).fill(ri(4)); do for (let i = 0; i < 5; i++) { const k = ri(K); st.turn[k]++; st.turn[e.link[k]]++; } while (st.turn.every(v => v % 4 === st.turn[0] % 4)); }
+  // 見た目: 属性の色に灯り、印・つなぐ筋・風見が現れる
+  e.pillars.forEach((pl, k) => {
+    pl.gem.material.color.setHex(col); pl.gem.material.emissive.setHex(col); pl.flame.material.color.setHex(col); pl.rune.material.color.setHex(col);
+    for (const s of pl.cnt) s.material.color.setHex(col);
+    const n = el === 'fire' ? st.num[k] : el === 'holy' ? st.goal[k] : 0;
+    for (let j = 0; j < n; j++) { const pip = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), new THREE.MeshBasicMaterial({ color: col })); const a = j / n * Math.PI * 2; pip.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42); pl.pips.add(pip); }
+    pl.vane.visible = el === 'wind'; if (el === 'wind') pl.vane.rotation.y = st.turn[k] * Math.PI / 2;
+    if (el === 'ice' || el === 'wind') {
+      const a = pl.g.position, b = e.pillars[e.link[k]].g.position, len = flat(a, b);
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.09, len), runeMat(col)); line.material.opacity = 0.5;
+      line.rotation.order = 'YXZ'; line.rotation.set(-Math.PI / 2, Math.atan2(b.x - a.x, b.z - a.z), 0);
+      line.position.set((a.x + b.x) / 2, a.y + 0.04, (a.z + b.z) / 2); e.addObj(line);
+    }
+  });
+  drawOath(e);
+  H.ui.banner(`誓いの碑 — ${OATH_TEXT[el][0]}`, OATH_TEXT[el][1], 6);
+  H.sfx.ward?.(e.spots[0]);
+  if (local) G.net?.send({ t: 'coop', i: e.i, a: 'wake', el });
+}
+const oathLit = (e, k) => e.el === 'holy' ? e.st.cnt[k] > 0 : e.el === 'wind' || e.el === 'thunder' ? false : e.st.on[k];
+function drawOath(e) {
+  const st = e.st;
+  e.pillars.forEach((pl, k) => {
+    const lit = oathLit(e, k);
+    pl.flame.userData.base = lit ? 0.95 : 0;
+    pl.gem.material.emissiveIntensity = lit ? 1.6 : 0.25;
+    pl.rune.material.opacity = e.el === 'void' ? (st.fake[k] ? 0.06 : 0.8) : lit ? 0.8 : 0.3;
+    if (e.el === 'holy') pl.cnt.forEach((s, j) => { s.material.opacity = j < st.cnt[k] ? 1 : 0; });
+  });
+}
+const oathSolved = e => { const st = e.st; return { fire: () => st.next > e.pillars.length, ice: () => st.on.every(Boolean), thunder: () => st.pos >= st.seq.length, holy: () => st.cnt.every((c, k) => c === st.goal[k]), void: () => st.on.every((o, k) => o === !st.fake[k]), wind: () => st.turn.every(v => v % 4 === st.turn[0] % 4) }[e.el](); };
+function solveOath(e, local) {
+  if (e.done) return;
+  const c = e.spots.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / e.spots.length);
+  for (const pl of e.pillars) { pl.flame.userData.base = 0.95; pl.gem.material.emissiveIntensity = 1.6; pl.rune.material.opacity = 0.8; }
+  reward(e, c, ['誓いの碑が応えた', `${e.el ? OATH_TEXT[e.el][0] : '謎'}が解け、宝箱が現れた`]);
+  if (local) G.net?.send({ t: 'coop', i: e.i, a: 'done' });
+}
+// 柱 k に術が当たった。el は仲間からの知らせに付く、謎の属性
+function hitOath(e, k, local, el = null) {
+  if (e.done || !e.pillars[k]) return;
+  if (!e.el) {
+    const mine = local ? G.holdEl : el;
+    if (!OATH_COL[mine]) { if (local && !e.told) { e.told = true; H.ui.log('誓いの碑は、属性に誓った者の術にだけ応える', '#e8d8b0'); } return; }
+    wakeOath(e, mine, local);
+    if (local) return;                        // 最初の一撃は、目覚めさせるだけ
+  }
+  const st = e.st, at = e.pillars[k].g.position; let bad = '';
+  if (local) G.net?.send({ t: 'coop', i: e.i, a: 'oh', k, el: e.el });
+  if (e.el === 'fire') { if (!st.on[k]) { if (st.num[k] === st.next) { st.on[k] = true; st.next++; } else { st.on.fill(false); st.next = 1; bad = '順が違う — 火がすべて消えた'; } } }
+  else if (e.el === 'ice') { st.on[k] = !st.on[k]; st.on[e.link[k]] = !st.on[e.link[k]]; }
+  else if (e.el === 'thunder') { if (st.seq[st.pos] === k) st.pos++; else { st.pos = 0; bad = '順が違う — もう一度、光る順を見よ'; } st.last = G.time; st.t0 = G.time + 1.5; }
+  else if (e.el === 'holy') st.cnt[k] = (st.cnt[k] + 1) % 4;
+  else if (e.el === 'void') { if (st.on[k]) { if (st.fake[k]) st.on[k] = false; else { st.on.fill(true); bad = '真の灯を消した — すべて灯り直した'; } } }
+  else if (e.el === 'wind') { st.turn[k]++; st.turn[e.link[k]]++; }
+  e.flash[k] = G.time;
+  G.fx?.burst(at.clone().setY(at.y + 1.8), OATH_COL[e.el], 22, { speed: 2, up: 1.5 });
+  if (bad) { H.ui.log(bad, '#ff9a8a'); H.sfx.fizzle?.(at); } else H.sfx.stage?.(1);
+  drawOath(e);
+  if (oathSolved(e)) solveOath(e, local);
+}
+
+// ---------------- 口伝の錠: 読み手と打ち手 ----------------
+//   読み台に立っている間だけ、当てる順(柱の印の数)が見える。台を降りると消える。
+//   仲間がいれば、読み手が声で伝え、打ち手が術を当てる。順を違えると、順そのものが変わる(ひとりの時は変わらない)
+const KANJI = ['一', '二', '三', '四'];
+function whisperSeq(e) {
+  const r = rng((e.seed + (partySize() > 1 ? e.tries : 0) * 7717) >>> 0), K = e.pillars.length, out = [];
+  for (let i = 0; i < e.len; i++) { let k; do k = Math.floor(r() * K); while (k === out[i - 1]); out.push(k); }
+  return out;
+}
+const onStand = (e, p) => flat(p.pos, e.pos) < 1.0;
+function hitWhisper(e, k, local) {
+  if (e.done || !e.pillars[k]) return;
+  if (local) G.net?.send({ t: 'coop', i: e.i, a: 'wh', k });
+  const seq = whisperSeq(e), at = e.pillars[k].g.position;
+  e.flash[k] = G.time;
+  G.fx?.burst(at.clone().setY(at.y + 1.8), 0xe8c070, 22, { speed: 2, up: 1.5 });
+  if (seq[e.pos2] === k) {
+    e.pos2++; H.sfx.stage?.(e.pos2);
+    if (e.pos2 >= seq.length) {
+      const c = e.spots.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / e.spots.length);
+      for (const pl of e.pillars) { pl.flame.material.opacity = 0.95; pl.gem.material.emissiveIntensity = 1.6; }
+      reward(e, c, ['口伝の錠が開いた', '伝えた順のとおりに柱が灯り、宝箱が現れた']);
+      if (local) G.net?.send({ t: 'coop', i: e.i, a: 'done' });
+    } else H.ui.log(`口伝の錠 — 合っている (${e.pos2}/${seq.length})`, '#ffe08a');
+  } else {
+    e.pos2 = 0; e.tries++;
+    H.ui.log(partySize() > 1 ? '口伝の錠 — 順が違う。順が書き変わった(読み台で読み直せ)' : '口伝の錠 — 順が違う。初めからやり直し', '#ff9a8a'); H.sfx.fizzle?.(at);
+  }
+}
+
 // ---------------- 毎フレーム ----------------
 export function updateCoop(dt, p) {
   const t = G.time;
@@ -203,6 +369,8 @@ export function updateCoop(dt, p) {
         chorus: n > 1 ? `合唱の封印 — 円の中で ${e.need}人が声を合わせ、同時に術を放て(4秒以内)` : '合唱の封印 — 円の中で、15秒のうちに二度 術を放て',
         relay: `刻の燭台 — ${e.spots?.length}基。一つ灯すと${e.limit}秒の刻が動き出す。どの属性の術でも灯る`,
         orb: '呪いの宝珠 — 金の光の柱(封印台)まで運べ。時が尽きれば爆ぜる',
+        whisper: n > 1 ? '口伝の錠 — 読み台に立つ者にだけ順が見える。声で伝え、仲間が柱に術を当てよ' : '口伝の錠 — 読み台に立つと順が見える。覚えて、柱に術を当てよ',
+        oath: '誓いの碑 — 眠る四本の柱。術を当てると、当てた者の誓った属性の謎に目覚める',
       }[e.type];
       if (tip) H.ui.log(tip, '#e8d8b0');
     }
@@ -241,6 +409,40 @@ export function updateCoop(dt, p) {
         if (e.timer <= 0) resetRelay(e);
       }
     }
+    if (e.type === 'oath') {
+      const st = e.st;
+      // 雷: 入力の途中でなければ、光る順を繰り返し見せる
+      let show = -1;
+      if (e.el === 'thunder' && !e.done) {
+        if (st.pos > 0 && t - st.last > 10) st.pos = 0;
+        if (st.pos === 0 && t > st.t0) { const ph = (t - st.t0) % (st.seq.length * 0.8 + 2.2), j = Math.floor(ph / 0.8); if (j < st.seq.length && ph % 0.8 < 0.55) show = st.seq[j]; }
+      }
+      e.pillars.forEach((pl, k) => {
+        pl.pips.rotation.y = t * 0.7 + k;
+        pl.gem.rotation.y = t * 0.8 + k;
+        const fl = Math.max(pl.flame.userData.base || 0, show === k ? 1 : 0, t - e.flash[k] < 0.3 ? 1 : 0);
+        pl.flame.material.opacity += (fl - pl.flame.material.opacity) * Math.min(1, dt * 14);
+        pl.flame.scale.setScalar(1.3 * (e.el === 'void' && st.fake[k] && !e.done ? 1 + Math.sin(t * 31 + k) * Math.sin(t * 7 + k) * 0.2 : 1 + Math.sin(t * 12 + k) * 0.1));
+        if (e.el === 'wind') pl.vane.rotation.y += (st.turn[k] * Math.PI / 2 - pl.vane.rotation.y) * Math.min(1, dt * 8);
+      });
+      if (!e.done && t > e.cdT) for (const pr of G.projectiles) {
+        if (!pr.local || !pr.caster?.isMage || pr.team === 'monster') continue;
+        const k = e.pillars.findIndex(pl => flat(pr.pos, pl.g.position) < 0.9 && pr.pos.y - pl.g.position.y < 2.8);
+        if (k >= 0) { e.cdT = t + 0.6; hitOath(e, k, true); break; }
+      }
+    }
+    if (e.type === 'whisper') {
+      e.standRing.material.opacity = 0.45 + 0.25 * Math.sin(t * 2.5);
+      e.pillars.forEach((pl, k) => {
+        pl.pips.rotation.y = t * 0.7 + k; pl.gem.rotation.y = t * 0.8 + k;
+        if (!e.done) pl.flame.material.opacity += ((t - e.flash[k] < 0.35 ? 1 : 0) - pl.flame.material.opacity) * Math.min(1, dt * 14);
+      });
+      if (!e.done && t > e.cdT) for (const pr of G.projectiles) {
+        if (!pr.local || !pr.caster?.isMage || pr.team === 'monster') continue;
+        const k = e.pillars.findIndex(pl => flat(pr.pos, pl.g.position) < 0.9 && pr.pos.y - pl.g.position.y < 2.8);
+        if (k >= 0) { e.cdT = t + 0.6; hitWhisper(e, k, true); break; }
+      }
+    }
     if (e.type === 'orb' && !e.done) {
       e.core.rotation.y += dt * 2; e.core.rotation.x += dt * 1.3;
       e.altRing.material.opacity = 0.35 + 0.25 * Math.sin(t * 2.5);
@@ -266,6 +468,11 @@ export function updateCoop(dt, p) {
 export function coopImpact(pos, spell, local) {
   if (!local) return;
   for (const e of gims) if (e.type === 'relay' && !e.done) e.bowls.forEach((b, k) => { if (!e.lit[k] && b.g.position.distanceTo(pos) < 2.0) lightRelay(e, k, true); });
+  // 誓いの碑: いちばん近い柱ひとつにだけ当たる
+  for (const e of gims) if ((e.type === 'oath' || e.type === 'whisper') && !e.done && G.time > e.cdT) {
+    let k = -1, best = 1.4; e.pillars.forEach((pl, j) => { const dd = flat(pos, pl.g.position); if (dd < best && pos.y - pl.g.position.y < 3) { best = dd; k = j; } });
+    if (k >= 0) { e.cdT = G.time + 0.6; (e.type === 'oath' ? hitOath : hitWhisper)(e, k, true); }
+  }
 }
 // 誰かが術を放った(自分も仲間も)
 export function coopCast(id) { casts.push({ id, t: G.time }); while (casts.length && G.time - casts[0].t > 16) casts.shift(); }
@@ -283,6 +490,7 @@ function nearOrb(p) {
   return null;
 }
 export function coopHint(p, key) {
+  for (const e of gims) if (e.type === 'whisper' && !e.done && onStand(e, p)) return `口伝の錠 — 当てる順(柱の印の数): ${whisperSeq(e).map((k, i) => (i < e.pos2 ? '✓' : KANJI[k])).join(' ・ ')} — 台を降りると見えない`;
   const o = nearOrb(p);
   if (!o) return '';
   return o.act === 'take' ? `${key}: 呪いの宝珠を手に取る(時が尽きると爆ぜる)` : `${key}: 宝珠を${o.mate.name}に渡す(時が延びる)`;
@@ -298,7 +506,10 @@ export function coopInteract(p) {
 // 仲間の端末からの知らせ
 export function coopNet(m) {
   const e = gims[m.i]; if (!e) return;
-  if (m.a === 'done') { if (e.type === 'plates') solvePlates(e, false); else if (e.type === 'chorus') solveChorus(e, false); else if (e.type === 'orb') solveOrb(e, false); }
+  if (m.a === 'done') { if (e.type === 'plates') solvePlates(e, false); else if (e.type === 'chorus') solveChorus(e, false); else if (e.type === 'orb') solveOrb(e, false); else if (e.type === 'oath') solveOath(e, false); else if (e.type === 'whisper' && !e.done) { e.pos2 = e.len; for (const pl of e.pillars) pl.flame.material.opacity = 0.95; reward(e, e.spots.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / e.spots.length), ['口伝の錠が開いた', '伝えた順のとおりに柱が灯り、宝箱が現れた']); } }
+  else if (m.a === 'wh') { if (e.type === 'whisper') hitWhisper(e, m.k | 0, false); }
+  else if (m.a === 'wake') { if (e.type === 'oath') wakeOath(e, m.el, false); }
+  else if (m.a === 'oh') { if (e.type === 'oath') hitOath(e, m.k | 0, false, m.el); }
   else if (m.a === 'lit') lightRelay(e, m.k, false);
   else if (m.a === 'hold') setHolder(e, m.id, false, m.add || 0);
   else if (m.a === 'boom') boomOrb(e, false);

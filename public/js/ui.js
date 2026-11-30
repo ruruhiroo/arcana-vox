@@ -176,7 +176,7 @@ export function quickSlotsHtml(withKeys) {
     const held = G.held === 'item' && G.heldSlot === i ? ' held' : '';
     if (!k || !c) return `<div class="slot item ic empty${held}" data-q="${i}">${key}</div>`;
     return `<div class="slot item ic${held} ${k === 'ether' && G.player?.status?.drinking ? 'using' : ''}" data-q="${i}" title="${esc(G.itemName?.(k) || k)}"><span class="pic">${G.carriedIcon?.(k)||itemIcon(k)}</span>${key}${c > 1 ? `<span class="c">${c}</span>` : ''}</div>`;
-  }).join('');
+  }).join('') + `<div class="slot item ic arms${G.held === 'arms' ? ' held' : ''}" data-arms="1" title="${esc(G.armsName?.() || '素手')} — 構えて殴る・斬る"><span class="pic" style="display:grid;place-items:center;font:600 26px 'Shippori Mincho B1',serif;color:#e8dcc0">武</span><span class="k">${withKeys ? keyOf('arms') : '武'}</span></div>`;
 }
 
 export const UI = {

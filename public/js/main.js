@@ -45,7 +45,7 @@ function withReading(t) {
   if (!r || r === t) return t;
   return chantScore(r) > chantScore(t) ? r : t;
 }
-import { generate, buildMeshes, moveWithCollision, raycastGrid, lineOfSight, W, H, CELL } from './dungeon.js';
+import { generate, buildMeshes, moveWithCollision, standTop, raycastGrid, lineOfSight, W, H, CELL } from './dungeon.js';
 import { Mage, Enemy, updateFlows, spawnEnemy, clearDying } from './entities.js';
 import { preloadModels, loadProgress } from './glbmodels.js';
 import { showLoading, hideLoading } from './loading.js';
@@ -68,6 +68,7 @@ import { initVoice, voiceSupported, startListening, stopListening, setContinuous
 const lenientChant = () => voiceEngine === 'vosk';
 import { Net } from './net.js';
 import { P2PNet, makeRoomCode } from './p2p.js';
+import { setHoldStyle } from './fphand.js';
 import { buildViewModel } from './viewmodel.js';
 import { startTutorial } from './tutorial.js';
 import { makePickupMesh } from './props.js';
@@ -78,6 +79,8 @@ import { hazardImpact, trigger as triggerHazard, updateHazards } from './hazards
 import { onPlayerCast, updateBosses, clearBosses, BOSS_NAMES } from './bosses.js';
 import { pickMutator, mutatePower } from './mutators.js';
 import { rubbleBurst, clearVfx } from './vfx.js';
+import { offerBoons, applyBoons, BOON_BY_ID } from './boons.js';
+import { ROLES, armsOf, armsLabel, inArc, isBehind, strikeDamage } from './roles.js';
 import { buildShrines, clearShrines, updateShrines, shrineNear, EL_INFO, EL_LORE } from './hub.js';
 import { initMischief, buildTraps, clearTraps, updateMischief, eatOddShroom, mischiefNet, eyeScale, applyTo as applyMischief, EFFECTS as MISCHIEF, foeHit } from './mischief.js';
 G.onEnemyHit = src => foeHit(src, G.player); // 魔物の技で声がおかしくなる(守護をまとっていれば防げる)
@@ -88,7 +91,7 @@ import { rebuildStructure, breakable, FINAL_FLOOR, heightAt, STEP, CLIMB } from 
 import { pickSanctuaryRoom, buildSanctuary, inSanctuary, updateSanctuary, sanctuaryHolds } from './sanctuary.js';
 G.inSanctuary = sanctuaryHolds;   // 魔物から守られるのは、結界が生きている間だけ
 import { ENEMY_TYPES, ENEMY_RIM } from './entities.js';
-import { SLOTS, RARITY, rollItem, statLines, totals, tuneEquipment, rollUnique, uniquesOf, activeFx, activeGens, STATES } from './equipment.js';
+import { SLOTS, RARITY, rollItem, statLines, totals, tuneEquipment, rollUnique, uniquesOf, activeFx, activeGens, STATES, gearLook } from './equipment.js';
 import { itemIcon, gearIcon, slotGhost, STAT_ICON } from './icons.js';
 import { warmIcons, preloadItems } from './icons3d.js';
 import { ACTIONS, OPTION_DEFS, binds, opts, actionOf, rebind, resetControls, saveControls, keyName, keyOf } from './controls.js';
@@ -155,6 +158,7 @@ function setHeld(which) {
   const key = which === 'item' ? G.quick?.[G.heldSlot] : null;
   const changed = G.held !== which || (which === 'item' && G.heldKey !== key); G.held = which; G.heldKey = key;
   VM.setHeld(which, key);
+  if (which === 'arms') { const r = ROLES[G.affinity]; VM.setArms?.(r?.kind || 'fist', r?.arms ? EL_INFO[G.affinity].color : null); }
   if (changed) VM.swap();
   if (changed && which === 'item' && key && G.player) showHeldCard(key);
   else if (which !== 'item') hideHeldCard();
@@ -263,6 +267,7 @@ async function startGame({ tutorial = false } = {}) {
   if(checkpoint?.book){for(const k of Object.keys(BOOK))delete BOOK[k];Object.assign(BOOK,checkpoint.book);ensureUtilityBook();G.known=new Set(BOOK.known);}
   G.resumeFloor = run?.floor || 0;
   if (run?.affinity) chosenEl = run.affinity;
+  if (run?.boons) { G.run.boons = { ...run.boons }; G.run.boonFloor = run.boonFloor || run.floor || 0; }
   if (run?.keys) G.run.keys = run.keys;
   if (run?.play) G.run.time = run.play;
   await Promise.all([preloadModels(), preloadItems()]).then(([, ok]) => { if (ok) VM.refreshItems(); }); // 手の模型は両方が届いてから付け直す // 魔物と道具のモデル(Blender 製)
@@ -543,10 +548,33 @@ function nextFloor(reset = false) {
   showLoading(reset ? '迷宮の入口へ戻される' : floor === 0 ? '迷宮の入口へ' : `第${floor}層へ降りている`);
   setTimeout(() => { try { finishFloorChange(seed, floor, reset); } finally { G.changingFloor = false; hideLoading(600); } }, 60);
 }
+// ---- 層の恵み: 新しい層に降りるたび、三つから一つを選ぶ(boons.js) ----
+function maybeOfferBoon(floor) {
+  if (G.noSave || !G.run || floor < 2 || floor <= (G.run.boonFloor || 0) || G.run.done) return;
+  G.run.boonFloor = floor; G.run.boons ||= {};
+  const picks = offerBoons(G.run.boons);
+  if (!picks.length) return;
+  let el = $('boonPick');
+  if (!el) { el = document.createElement('div'); el.id = 'boonPick'; el.style.cssText = 'position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,4,8,.72);font-family:"Shippori Mincho B1",serif;color:#e8dcc0'; document.body.appendChild(el); }
+  el.innerHTML = `<div style="text-align:center"><div style="font-size:30px;letter-spacing:.3em;margin-bottom:6px">層 の 恵 み</div><div style="opacity:.75;margin-bottom:22px">一つを選べ — この旅の間、続く</div><div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap">${picks.map((b, i) => `<button data-boon="${b.id}" style="width:230px;min-height:170px;padding:16px 14px;background:rgba(20,16,12,.92);border:1px solid ${b.curse ? '#a0503c' : '#7a6a48'};color:inherit;font:inherit;cursor:pointer;text-align:center"><div style="opacity:.6;font-size:14px">${i + 1}</div><div style="font-size:24px;margin:6px 0 4px;color:${b.curse ? '#ffb090' : '#ffe08a'}">${b.name}</div><div style="font-size:13px;opacity:.7;margin-bottom:10px">${b.curse ? '諸刃の恵み' : '恵み'}${G.run.boons[b.id] ? ' ・ いま ' + G.run.boons[b.id] + ' つ' : ''}</div><div style="font-size:16px;line-height:1.6">${b.text}</div></button>`).join('')}</div></div>`;
+  const choose = id => {
+    const b = BOON_BY_ID[id]; if (!b) return;
+    G.run.boons[id] = (G.run.boons[id] || 0) + 1;
+    removeEventListener('keydown', onKey, true);
+    setTimeout(() => el.remove(), 0);   // 選んだ数字キーが、道具の持ち替えに届かないように
+    G.uiOpen = false; applyEquip(); resumeLock(); sfx.learn?.();
+    UI.banner(b.name, b.text, 4); saveSnapshot();
+  };
+  const onKey = e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i < 0 || !picks[i]) return; e.preventDefault(); e.stopImmediatePropagation(); choose(picks[i].id); };
+  el.onclick = e => { const b = e.target.closest?.('[data-boon]'); if (b) choose(b.dataset.boon); };
+  addEventListener('keydown', onKey, true);
+  releaseKeys?.(); G.uiOpen = true; document.exitPointerLock?.();
+}
 function finishFloorChange(seed, floor, reset) {
   if (reset) wipeProgress();
   setupFloor(seed, floor, reset);
   UI.banner(reset ? '全滅' : `第${floor}層`, reset ? (G.noSave ? '第1層からやり直し' : '魔導書は白紙に戻った — 覚えた言霊も、書いた呪文も、装備も、すべて失った') : (floor % 3 === 0 ? '強大な気配がする…この層には主がいる' : '迷宮は形を変えた'), 5);
+  if (!reset) maybeOfferBoon(floor);
 }
 // 全滅: この記録の旅をすべて失う(魔導書・装備・秘伝書・到達層)。手ほどき中は消さない
 function wipeProgress() {
@@ -562,7 +590,7 @@ function wipeProgress() {
 function saveSnapshot() {
   if (G.noSave || !G.player || G.restoring) return false;
   saveBook();
-  saveRun({ floor: G.floor === 0 ? G.resumeFloor : G.floor, inv: { ...G.inv }, quick: G.quick, affinity: G.affinity, keys: G.run?.keys || 0, play: Math.round(G.run?.time || 0), name: G.player.name, checkpoint:captureCheckpoint(G,BOOK,{room:roomProgress(),coop:coopProgress(),goals:{rewarded:G.goals?.rewarded,done:G.goals?.list.filter(g=>g.done).map(g=>g.id)||[]}}) });
+  saveRun({ floor: G.floor === 0 ? G.resumeFloor : G.floor, inv: { ...G.inv }, quick: G.quick, affinity: G.affinity, boons: G.run?.boons || {}, boonFloor: G.run?.boonFloor || 0, keys: G.run?.keys || 0, play: Math.round(G.run?.time || 0), name: G.player.name, checkpoint:captureCheckpoint(G,BOOK,{room:roomProgress(),coop:coopProgress(),goals:{rewarded:G.goals?.rewarded,done:G.goals?.list.filter(g=>g.done).map(g=>g.id)||[]}}) });
   return true;
 }
 
@@ -666,6 +694,8 @@ G.isSecond = isSecond;
 function elementBonus(spell) {
   let m = 1;
   if (isSecond(spell)) m *= 1.3;
+  // 聖の癒し手: 癒しと守りは更に強く、攻めの術は弱い
+  if (G.affinity === 'holy') m *= (spell.effects || []).some(x => x === 'heal' || x === 'ward') ? 1.25 : (spell.elements || []).length && !(spell.effects || []).includes('might') ? 0.8 : 1;
   if (G.affinity && spell.elements.includes(G.affinity)) m *= 1.2;
   const lv = Math.max(0, ...spell.elements.map(e => (BOOK.mastery || {})[e] || 0));
   return m * (1 + 0.15 * lv);
@@ -679,7 +709,7 @@ function chooseElement(el) {
   }
   if (BOOK.affinityChosen === el) return;
   if (G.affinity === el) {
-    BOOK.affinityChosen = el; saveBook();
+    BOOK.affinityChosen = el; saveBook(); setHoldStyle(G.holdEl = el);
     vowCeremony(el);
     return;
   }
@@ -690,7 +720,7 @@ function chooseElement(el) {
   setupStarter(el);
   try { localStorage.setItem('arcana_el', el); } catch {}
   renderBookPages();
-  BOOK.affinityChosen = el; saveBook();
+  BOOK.affinityChosen = el; saveBook(); setHoldStyle(G.holdEl = el);
   vowCeremony(el);
 }
 // 誓約の儀: 画面が属性の色に染まり、魔法陣が回り、誓いの言葉が浮かぶ
@@ -706,7 +736,7 @@ function vowCeremony(el) {
   G.fx.burst(at, info.color, 160, { speed: 6, up: 3 });
   vowPillar(G.player.pos.clone(), info.color);
   setTimeout(() => G.fx.burst(at, 0xfff2c0, 80, { speed: 9, up: 1 }), 400);
-  UI.log(`${info.name}(${info.sub})に誓いを立てた — ${info.sub}の術の威力 +20、得手の術(${SECOND_TEXT[el].split(' — ')[0]})の威力 +30。魔導書の最初の頁に初級の攻撃呪文が記された。この旅の間、誓いは解けない`, col);
+  UI.log(`${info.name}(${info.sub})に誓いを立てた — ${info.sub}の術の威力 +20、得手の術(${SECOND_TEXT[el].split(' — ')[0]})の威力 +30。役割は${ROLES[el].name}(${ROLES[el].arms ? ROLES[el].arm + 'を ' + keyOf('arms') + ' で構えられる' : ROLES[el].text.split('。')[0]})。魔導書の最初の頁に初級の攻撃呪文が記された。この旅の間、誓いは解けない`, col);
   $('elCard').classList.add('sworn'); elCardKey = null;
 }
 // 誓いの光: 足元から属性の色の輪が次々に昇り、粒が渦を巻いて舞い上がる
@@ -744,6 +774,8 @@ function showElCard(el) {
     <dl><dt>威力</dt><dd class="pw"><i style="width:${Math.round(lore.power * 1.4)}px"></i>${lore.power}</dd>
     <dt>撃てば</dt><dd>${lore.onHit}</dd>
     <dt>性質</dt><dd>${lore.trait}</dd>
+    <dt>役割</dt><dd><b>${ROLES[el].name}</b> — ${ROLES[el].text}</dd>
+    <dt>武</dt><dd>${ROLES[el].arms ? `${ROLES[el].arm}(${ROLES[el].kind === 'sword' ? '剣' : '拳'}) — ${keyOf('arms')}(道具欄の「武」)で構え、${keyOf('use')} で振るう。当てると魔力が少し戻る` : `素手 — ${keyOf('arms')} で構えて殴れるが、弱い`}</dd>
     <dt>得手の術</dt><dd>${SECOND_TEXT[el]}(威力 +30)</dd>
     <dt>弱き者</dt><dd>${weak.join('・') || '—'}</dd>
     <dt>効かぬ者</dt><dd>${resist.join('・') || '—'}</dd>
@@ -771,6 +803,8 @@ function grantSwornArt(el) {
 }
 function setupStarter(el) {
   G.affinity = el;
+  try { applyEquip(); } catch {}   // 役割で生命と魔力の上限が変わる
+  setHoldStyle(G.holdEl = BOOK.affinityChosen ? el : null);   // 誓った属性で、物の持ち方が変わる
   if (!G.known.has(el)) { G.known.add(el); BOOK.known = [...G.known]; BOOK.starterGrant = el; } // 祭壇で授かった言霊(選び直すと返す)
   BOOK.understood ||= []; if (!BOOK.understood.includes(el)) BOOK.understood.push(el);
   grantSwornArt(el);
@@ -933,6 +967,7 @@ function commitChant() {
 let voiceDeadline = 0;
 let netChantT = 0;
 let camY = null;
+const reviveCost = () => G.affinity === 'holy' ? Math.round(BIG_COST / 2) : BIG_COST;   // 癒し手は半分の魔力で起こせる
 const JUMP_COST = 12; // 跳躍1回のスタミナ
 
 function setupVoice() {
@@ -1377,6 +1412,70 @@ typeIn.addEventListener('keydown', e => {
 });
 function sendChat(raw){const text=String(raw).trim().slice(0,280);if(!text||performance.now()-(G.lastChatAt||0)<600)return;G.lastChatAt=performance.now();UI.log(G.player.name+'：'+text,'#cfdae5');G.net?.send({t:'chat',text});}
 
+
+// ---- 武: 拳と剣(誓った属性の型は roles.js)。道具欄の「武」の枠(または持ち替えのキー)で構え、「使う」で振るう ----
+//   振りかぶってから当たる(振り始めから、間隔の4割の所)
+let armsCd = 0, armsN = 0, armsLast = -9;
+function armsFx(kind, color, at, yaw) {
+  // 剣は三日月の弧、拳は弾ける輪。短く、はっきり
+  const sword = kind === 'sword';
+  const geo = sword ? new THREE.RingGeometry(1.25, 1.5, 24, 1, -Math.PI * 0.42, Math.PI * 0.84) : new THREE.RingGeometry(0.16, 0.26, 20);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.copy(at);
+  if (sword) { m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2 + 0.25, yaw - Math.PI / 2, 0); } else m.rotation.y = yaw;
+  scene.add(m);
+  let k = 0; G.vfx.push({ obj: m, update: d => { k += d; const u = k / 0.2; m.material.opacity = 0.95 * (1 - u); if (sword) m.rotation.y -= d * 9; else m.scale.setScalar(1 + u * 3.2); if (u >= 1) { geo.dispose(); m.material.dispose(); } return u < 1; } });
+}
+function toggleArms() { if (!G.player || G.uiOpen && !invOpen()) return; setHeld(G.held === 'arms' ? 'grimoire' : 'arms'); if (invOpen()) renderInventory(); }
+G.armsName = () => armsLabel(G.affinity);
+addEventListener('click', e => { if (e.target.closest?.('[data-arms]')) toggleArms(); });
+let armsHit = null;   // 振りかぶった後に当たる { at, f }
+function strike() {
+  const p = G.player;
+  if (!p?.alive || p.downed || G.uiOpen || G.typing || G.time < armsCd || G.held !== 'arms') return;
+  const el = G.affinity, A = armsOf(el), role = ROLES[el];
+  if ((p.stamina ?? 100) < A.sta) return;
+  p.stamina = (p.stamina ?? 100) - A.sta; p.staminaWait = Math.max(p.staminaWait || 0, 0.45); armsCd = G.time + A.cd;
+  VM.swing?.(A.cd); sfx.swing?.(false, role?.kind === 'sword');
+  armsHit = { at: G.time + A.cd * 0.4 };
+}
+function strikeHit() {
+  armsHit = null;
+  const p = G.player; if (!p?.alive || p.downed || G.held !== 'arms') return;
+  const el = G.affinity, A = armsOf(el), role = ROLES[el];
+  const f = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), color = role?.arms ? EL_INFO[el].color : 0xe8e0d0;
+  const hits = G.enemies.filter(e => e.alive && Math.abs((e.pos.y || 0) - p.pos.y) < 2.6 && inArc(p.pos.x, p.pos.z, p.yaw, e.pos.x, e.pos.z, A.reach + (e.radius || 0.4), A.arc))
+    .sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos)).slice(0, A.sweep || 1);
+  if (role?.kind === 'sword') armsFx('sword', color, p.pos.clone().addScaledVector(f, 0.3).setY(p.pos.y + 1.15), p.yaw);
+  if (!hits.length) { armsN = 0; return; }
+  sfx.swing?.(true, role?.kind === 'sword', true);
+  armsN = G.time - armsLast < 1.2 ? armsN + 1 : 1; armsLast = G.time;
+  const bonus = role?.arms ? elementBonus({ elements: [el], effects: [] }) * (1 + (G.eqT?.power || 0)) * (1 + (G.eqT?.arms || 0)) : 1 + (G.eqT?.arms || 0);
+  for (const t of hits) {
+    const s = strikeDamage(el, { behind: isBehind(t.yaw || 0, p.pos.x, p.pos.z, t.pos.x, t.pos.z), hpRate: t.hp / (t.maxHp || 1), n: armsN, bonus });
+    const at = t.pos.clone().setY((t.pos.y || 0) + 1.1);
+    if (role?.kind !== 'sword') armsFx('fist', color, at, p.yaw);
+    for (const tag of s.tags) UI.floatText(t.pos.clone().add(new THREE.Vector3(0, 1.7, 0)), tag, '#ffe08a');
+    // 火は爆ぜ、雷は連鎖する(術と同じ属性の効果)。風は三発目だけ吹き飛ばす。闇は一撃の重さで戦う(即死の運は乗せない)
+    const els = role?.arms && el !== 'void' && (el !== 'wind' || s.knock) ? [el] : [];
+    G.fx.damage(t, s.dmg, els, p, { melee: true, power: 1, tier: 0, dir: s.knock ? f.clone() : undefined, atk: s.knock && el !== 'wind' ? ['impact'] : undefined });
+  }
+  p.mp = Math.min(p.maxMp, p.mp + 2 * hits.length);   // 殴ると、魔力が少し戻る
+  G.shake = Math.min(1, (G.shake || 0) + (role?.kind === 'sword' ? 0.1 : 0.06));
+}
+// 聖の癒し手: 近くの仲間の生命が戻り続ける(自分は少しだけ)
+let auraT = 0;
+function healerAura(dt) {
+  if (G.affinity !== 'holy' || (auraT -= dt) > 0) return;
+  auraT = 2;
+  const p = G.player; if (!p?.alive || p.downed) return;
+  for (const m of G.mages) {
+    if (!m.alive || m.downed || m.team !== p.team || m.kind === 'enemy' || m.hp >= m.maxHp || m.pos.distanceTo(p.pos) > 8) continue;
+    G.fx.heal(m, m === p ? 1 : 4, null, true);
+    if (m !== p) for (let i = 0; i < 5; i++) G.particles.emit(m.pos.clone().add(new THREE.Vector3(rand(-0.4, 0.4), rand(0.2, 1.2), rand(-0.4, 0.4))), new THREE.Vector3(0, rand(0.8, 1.6), 0), 0xfff0b8, 0.25, 0.9);
+  }
+}
+
 // ---- 入力 (キー割り当ては操作設定で変更できる: controls.js) ----
 const isDown = id => !!keys[binds[id]];
 function pressAction(act, e) {
@@ -1398,7 +1497,8 @@ function pressAction(act, e) {
     case 'tts': settings.npcVoice = !ttsOn(); setTTS(settings.npcVoice); saveSettings(); UI.log('NPC詠唱の読み上げ: ' + (ttsOn() ? 'ON' : 'OFF')); return;
   }
   if (act?.startsWith('item')) { holdQuick(+act.slice(4) - 1); return; }
-  if (act === 'use') { if (G.held === 'item') useQuick(G.heldSlot); return; }
+  if (act === 'use') { if (G.held === 'item') useQuick(G.heldSlot); else if (G.held === 'arms') strike(); return; }
+  if (act === 'arms') { toggleArms(); return; }
 }
 function releaseAction(act) {
   if (act === 'voice' && voiceSupported && !isContinuous()) { pttHeld = false; stopListening(); commitAt = performance.now() + 700; voiceDeadline = G.time + 3; } // 離した後の最後の区切りを少し待ってから確定
@@ -1406,6 +1506,7 @@ function releaseAction(act) {
 }
 addEventListener('keydown', e => {
   if (!G.player || capturing) return;
+  if ($('boonPick')) return;   // 層の恵みを選んでいる間は、ほかの操作を受け付けない
   if (menuOpen()) {
     if (e.code === 'Escape') { e.preventDefault(); if (!$('setPanel').classList.contains('hidden')) showSettings(false); else closeMenu(); }
     return;
@@ -1611,13 +1712,15 @@ function updateTargetInfo() {
 
 // ---------- 装備 ----------
 function applyEquip() {
-  const t = G.eqT = totals(BOOK.equip);
+  const t = G.eqT = applyBoons(totals(BOOK.equip), G.run?.boons);   // 装備と、層の恵み
+  G.gearLook = gearLook(BOOK.equip);                   // 仲間から見える姿に出す
   G.uq = uniquesOf(BOOK.equip);                        // 身に着けているユニークな効果
   G.fxList = activeFx(BOOK.equip);                     // 状態の間だけ働く効果
   G.fxGens = activeGens(BOOK.equip);                   // 状態を発生させるきっかけ(栞と手袋)
   G.blastMul = 1;
   const p = G.player; if (!p) return;
-  p.maxMp = Math.max(30, 100 + t.maxMp); p.maxHp = 100 + t.maxHp;
+  const role = ROLES[G.affinity] || {};   // 誓った属性の役割(roles.js)
+  p.maxMp = Math.max(30, 100 + t.maxMp + (role.mp || 0)); p.maxHp = Math.max(40, 100 + t.maxHp + (role.hp || 0));
   p.mp = Math.min(p.mp, p.maxMp); p.hp = Math.min(p.hp, p.maxHp);
   p.regenMul = Math.max(0.25, 1 + t.regen);
 }
@@ -2086,9 +2189,10 @@ function interact() {
   { const dn = fallenNear(p);
     if (dn) {
       const free = G.uq?.has('medic');
-      if (!free && p.mp < BIG_COST) { UI.log(`${dn.name}を起こすには魔力が${BIG_COST}要る(今 ${Math.floor(p.mp)})`, '#ff9a8a'); sfx.fizzle?.(p.pos); return; }
-      if (!free) p.mp -= BIG_COST;
-      G.fx.heal(dn, free ? 100 : 30, p, false, true); sfx.heal?.(dn.pos); UI.log(free ? `${dn.name}を起こした(起こし手の手袋)` : `${dn.name}を起こした(魔力 −${BIG_COST})`, '#8dffb0'); return; } }
+      const need = reviveCost();
+      if (!free && p.mp < need) { UI.log(`${dn.name}を起こすには魔力が${need}要る(今 ${Math.floor(p.mp)})`, '#ff9a8a'); sfx.fizzle?.(p.pos); return; }
+      if (!free) p.mp -= need;
+      G.fx.heal(dn, free ? 100 : 30, p, false, true); sfx.heal?.(dn.pos); UI.log(free ? `${dn.name}を起こした(起こし手の手袋)` : `${dn.name}を起こした(魔力 −${need})`, '#8dffb0'); return; } }
   if (coopInteract(p)) return;
   if (roomInteract(p)) return;
   if (gimmickInteract(p)) return;
@@ -2364,7 +2468,7 @@ function onNet(m) {
         r = new Mage({ id: m.id, name: m.name, kind: 'remote', team: G.mode === 'coop' ? 'hero' : 'T' + m.from, color: REMOTE_COLORS[m.from % REMOTE_COLORS.length], pos: new THREE.Vector3(m.x, 0, m.z) });
         r.netId = m.from; r.netPos = new THREE.Vector3(m.x, m.y || 0, m.z); G.mages.push(r);
       }
-      if (m.lk) r.setLook(m.lk);
+      if (m.lk) r.setLook(m.lk, m.el || null, m.gr || null);   // 姿と、誓った属性(持ち方や粒が変わる)
       r.netPos.set(m.x, m.y || 0, m.z); r.yaw = m.yaw; r.hp = m.hp; r.shield = m.sh; r.downed = m.downed; r.alive = m.alive; r.kills = m.kills; r.fxBits = m.fs | 0;
       if (m.chant !== r.chantText) r.setChant(m.chant, m.n);
       break;
@@ -2409,7 +2513,8 @@ function onNet(m) {
     case 'floor': if (m.sync && m.floor === G.floor && m.seed === G.dungeon.seed) break;
       showLoading(m.reset ? '迷宮の入口へ戻される' : m.floor === 0 ? '迷宮の入口へ' : `第${m.floor}層へ降りている`); setTimeout(() => hideLoading(600), 0);
       if (m.reset) wipeProgress(); setupFloor(m.seed, m.floor, !!m.reset); sfx.portal();
-      if (m.reset && !G.noSave) UI.banner('全滅', '魔導書は白紙に戻った — 覚えた言霊も、書いた呪文も、装備も、すべて失った', 5); else if (m.floor > 0) UI.banner(`第${m.floor}層`, '迷宮は形を変えた', 3); break;
+      if (m.reset && !G.noSave) UI.banner('全滅', '魔導書は白紙に戻った — 覚えた言霊も、書いた呪文も、装備も、すべて失った', 5); else if (m.floor > 0) UI.banner(`第${m.floor}層`, '迷宮は形を変えた', 3);
+      if (!m.reset && !m.sync) maybeOfferBoon(m.floor); break;
     case 'fsync': applyFloorSync(m); break;
     case 'arenaOpen': {const who=findMage('p'+m.from);if(G.isHost&&who?.alive&&arenaDoorNear(who.pos)&&(G.floorStats?.kills||0)>=sealNeed())openArenaDoor();break;}
     case 'portalReq': if (G.isHost) nextFloor(); break;
@@ -2452,7 +2557,7 @@ function netTick(dt) {
   const p = G.player;
   if (netT <= 0) {
     netT = 1 / 12;
-    G.net.send({ t: 'st', id: p.id, name: p.name, lk: myLookStr(), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(3), hp: Math.round(p.hp), sh: Math.round(p.shield), chant: p.chantText, n: p.chantWords || 0, downed: p.downed, alive: p.alive, kills: p.kills, fs: p.fxBits || 0 });
+    G.net.send({ t: 'st', id: p.id, name: p.name, lk: myLookStr(), el: G.holdEl || '', gr: G.gearLook || '', x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), yaw: +p.yaw.toFixed(3), hp: Math.round(p.hp), sh: Math.round(p.shield), chant: p.chantText, n: p.chantWords || 0, downed: p.downed, alive: p.alive, kills: p.kills, fs: p.fxBits || 0 });
   }
   if (G.isHost && esT <= 0) {
     esT = 0.1;
@@ -2528,7 +2633,7 @@ function frame(now) {
   updateWaitHall(); updateUniques(dt);
   showElCard(G.floor === 0 ? shrineNear(p.pos)?.el : null); // 祭壇の前では属性の札を出す
   const fallen = fallenNear(p);
-  if (fallen) hint = `${keyOf('interact')}: ${fallen.name}を起こす(魔力${BIG_COST}${p.mp < BIG_COST ? ' — 足りない' : ''})`;
+  if (fallen) hint = `${keyOf('interact')}: ${fallen.name}を起こす(魔力${reviveCost()}${p.mp < reviveCost() ? ' — 足りない' : ''})`;
   else if(arenaDoorNear(p.pos)){const left=sealNeed()-(G.floorStats?.kills||0);hint=left>0?`封印の大扉 — 封印が固い(魔物をあと ${left} 体鎮めよ)`:`${keyOf('interact')}: 封印の大扉を開ける — 入場後は討伐まで退路が閉ざされる`;}
   else if (G.sanctuary && p.pos.distanceTo(G.sanctuary.lecternPos) < 2.2) hint = `${keyOf('interact')}: 聖域に記録する（次回ここから再開）`;
   else if (G.floor === 0 && shrineNear(p.pos)) { const s = shrineNear(p.pos); hint = BOOK.affinityChosen ? (BOOK.affinityChosen === s.el ? `${EL_INFO[s.el].name}(${EL_INFO[s.el].sub}) — 誓いを立てた得意属性` : `${EL_INFO[s.el].name} — すでに${EL_INFO[BOOK.affinityChosen].name}に誓いを立てている`) : `${keyOf('interact')}: ${EL_INFO[s.el].name}(${EL_INFO[s.el].sub})に誓いを立てる(一度選ぶと変えられない)`; }
@@ -2538,6 +2643,7 @@ function frame(now) {
   else if ((hint = gimmickHint(p, keyOf('interact')))) {}
   else if (G.work) hint = '';
   else for (const k of G.pickups) if (!k.opened && k.pos.distanceTo(p.pos) < 2.6) { hint = keyOf('interact') + ': ' + ({ scroll: '古文書を読む', herb: '霊草を摘む', crystal: '魔晶を砕き取る(押し続ける)', mushroom: '灯り茸を摘む', oddshroom: '怪し茸を食べる(何が起きるか…)', chest: k.data?.frozen ? '宝箱を開ける' : '宝箱をこじ開ける(押し続ける)', loot: '拾う' })[k.kind]; break; }
+  if (!hint && G.held !== 'item' && G.enemies.some(e => e.alive && e.pos.distanceTo(p.pos) < 3.6 + (e.radius || 0))) hint = G.held === 'arms' ? `${keyOf('use')}: ${armsLabel(G.affinity)}で${ROLES[G.affinity]?.kind === 'sword' ? '斬る' : '殴る'} ・ ${keyOf('arms')}: 魔導書に戻す` : `${keyOf('arms')}: ${armsLabel(G.affinity)}を構える`;
   if (!hint && G.held === 'item' && G.quick?.[G.heldSlot]) { const k = G.quick[G.heldSlot]; hint = `${keyOf('use')}: ${itemName(k)}を${k.startsWith('gear_') ? '装備する' : USABLE.includes(k) ? '使う' : (k === 'scroll' || k.startsWith('scroll_') || k.startsWith('tome_')) ? '読む' : '手に持っている(素材は使えない)'} ・ ${keyOf('item' + (G.heldSlot + 1))}をもう一度で魔導書へ`; }
   UI.prompt(hint);
 
@@ -2621,6 +2727,9 @@ function updatePlayer(dt) {
   const spelling = p.chanting && p.chantKnown > 0; // 声が呪文として聞き取れてから足が重くなる
   const chantSlow = spelling ? [0.8, 0.58, 0.36][p.chantTier || 0] : 1; // 上級の詠唱ほど重い
   p.stamina ??= 100;
+  if (isDown('use') && G.held === 'arms') strike();   // 押している間、続けて振るう
+  if (armsHit && G.time >= armsHit.at) strikeHit();
+  healerAura(dt);
   const moving = move.lengthSq() > 0;
   const wantRun = isDown('sprint') && !spelling && !G.reading && moving;
   if (p.winded && p.stamina >= 35) p.winded = false; // 息が整った
@@ -2629,13 +2738,13 @@ function updatePlayer(dt) {
   else if ((p.staminaWait = (p.staminaWait || 0) - dt) <= 0) p.stamina = Math.min(100, p.stamina + dt * (moving ? 16 : 26));
   const sprint = (running ? 1.55 : G.reading ? 0.6 : 1) * chantSlow * (G.mut?.id === 'frenzy' ? 1 : 1);
   const vg = $('chantVignette'); if (vg) vg.style.opacity = spelling ? [0.18, 0.4, 0.68][p.chantTier || 0] : 0;
-  if (move.lengthSq()) move.normalize().multiplyScalar(4.4 * sprint * p.speedMul * (1 + (G.eqT?.speed || 0))*(p.status.drinking?.5:1));
+  if (move.lengthSq()) move.normalize().multiplyScalar(4.4 * sprint * p.speedMul * (1 + (G.eqT?.speed || 0) + (ROLES[G.affinity]?.speed || 0))*(p.status.drinking?.5:1));
   if (p.pushV) { move.add(p.pushV); p.pushV.multiplyScalar(Math.max(0, 1 - dt * 5)); if (p.pushV.length() < 0.2) p.pushV = null; }
   p.vel.lerp(move, Math.min(1, dt * 28)); // 入力に素早く追従させ、滑る感じを無くす
   if (!move.lengthSq() && p.vel.lengthSq() < 0.05) p.vel.set(0, 0, 0);
   moveWithCollision(p.pos, p.vel.x * dt, p.vel.z * dt, p.radius, p.team);
   {
-    const ground = heightAt(p.pos.x, p.pos.z);
+    const ground = Math.max(heightAt(p.pos.x, p.pos.z), standTop(p.pos.x, p.pos.z, p.radius * 0.5, p.pos.y));   // 低い家具の上にも立てる
     p.vy = (p.vy || 0) - 20 * dt;
     if(p.status.levitate){const target=floatHeight(p.pos);p.vy=Math.max(-3,Math.min(3,(target-p.pos.y)*5));}
     p.pos.y += p.vy * dt;
@@ -2647,7 +2756,7 @@ function updatePlayer(dt) {
     if (!p.onGround && isDown('forward') && !p.mantle) {
       const f = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       const ax = p.pos.x + f.x * (p.radius + 0.55), az = p.pos.z + f.z * (p.radius + 0.55);
-      const hA = heightAt(ax, az);
+      const hA = Math.max(heightAt(ax, az), standTop(ax, az, 0.1, p.pos.y + 1.0));   // 机などの縁にも、よじ登れる
       if (!isWall(ax, az) && hA - p.pos.y > 0.15 && hA - p.pos.y <= 1.3) p.mantle = { to: hA, t: 0, f };
     }
     if (p.mantle) {

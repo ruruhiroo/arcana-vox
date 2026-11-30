@@ -114,6 +114,11 @@ function payText(fx) {
   if (fx.haste) out.push('足が速くなる');
   return out.join('。');
 }
+// 仲間から見える姿に使う、身に着けた品の要約。枠ごとに二文字(格 0〜4 と属性の頭文字)、空きは '--'
+const EL_CH = { fire: 'f', ice: 'i', thunder: 't', holy: 'h', void: 'v', wind: 'w' };
+export function gearLook(equip) {
+  return SLOTS.map(s => { const it = equip?.[s.id]; if (!it) return '--'; const el = it.uq ? UNIQUES.find(u => u.uq === it.uq)?.el : it.stats?.elem; return Math.max(0, Math.min(4, it.rarity | 0)) + (EL_CH[el] || 'n'); }).join('');
+}
 export function describeUnique(u) {
   const S = STATES[u.el];
   if (u.gen) return `${WHEN[u.gen.when](ELEMENTS[u.el].name)}、${u.gen.dur ? u.gen.dur + '秒 ' : ''}「${S.name}」が発生(${S.text})`;

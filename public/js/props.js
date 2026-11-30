@@ -279,7 +279,21 @@ function makeLoot(mat, color) {
   return g;
 }
 
-export function makePickupMesh(kind, data = {}, matColors = {}) {
+// 拾える物の目印。古文書は高い光の柱、ほかは低い灯り
+const BEACON = { scroll: [0xffd86a, 3.2, 1], loot: [0xcfe8ff, 1.3, 0.6], herb: [0x9aff7a, 1.1, 0.5], crystal: [0x6ab0ff, 1.1, 0.5] };
+function addBeacon(g, kind, data) {
+  const b = data?.gear ? [0xffc94a, 2.2, 0.9] : data?.mat?.startsWith?.('scroll') || data?.mat === 'frag' || data?.mat?.startsWith?.('tome') ? BEACON.scroll : BEACON[kind];
+  if (!b) return g;
+  const [color, h, k] = b, s = 1 / (g.scale.y || 1);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.2, h, 10, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16 * k + 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  beam.position.y = h / 2 * s; beam.scale.setScalar(s); beam.renderOrder = 3;
+  const halo = glowSprite3(color, 1.5 * k * s, 0.4); halo.position.y = 0.45 * s;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5 * k, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 * s; ring.scale.setScalar(s);
+  g.add(beam, halo, ring);
+  return g;
+}
+export function makePickupMesh(kind, data = {}, matColors = {}) { return addBeacon(makePickupMesh0(kind, data, matColors), kind, data); }
+function makePickupMesh0(kind, data = {}, matColors = {}) {
   if(data.gear){const root=new THREE.Group(),m=equipmentModel(data.gear);if(m){const b=new THREE.Box3().setFromObject(m),size=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());m.position.sub(c);const wrap=new THREE.Group();wrap.add(m);wrap.scale.setScalar(.45/Math.max(size.x,size.y,size.z,.01));wrap.position.y=.25;root.add(wrap);}return root;}
   if(kind==='loot'&&data.mat){const key=data.mat.startsWith('scroll_')?'scroll':data.mat,m=itemModel(key);if(m){const b=new THREE.Box3().setFromObject(m),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());m.position.sub(center);const root=new THREE.Group();root.add(m);root.scale.setScalar(.4/Math.max(size.x,size.y,size.z,.01));m.position.y+=size.y*.5;return root;}}
   if (kind === 'scroll') return makeScroll();

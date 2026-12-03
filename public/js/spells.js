@@ -272,6 +272,11 @@ export const FX = {
       const yaw = Math.atan2(dir.x, dir.z);
       const c = caster.pos.clone().add(new THREE.Vector3(dir.x, 0, dir.z).normalize().multiplyScalar(2.6));
       this.wall(caster, spell, pl, c, yaw, count * 2.2, 7 * dur, color, local);
+    } else if (spell.target === 'aim' && pl.dmg > 0) { // 彼方へ: 狙った向きへ魔弾を撃つ(当てるには狙いが要る)
+      for (let i = 0; i < count; i++) {
+        const d = dir.clone(); if (count > 1) d.applyAxisAngle(new THREE.Vector3(0, 1, 0), (i - (count - 1) / 2) * 0.1);
+        this.spawnProjectile({ caster, spell, pl: { ...pl, dmg: pl.dmg * 0.85 }, color, pos: origin.clone(), vel: d.multiplyScalar(22 * (spell.swift ? 1.8 : 1)), local });
+      }
     } else { // 形なし: 直接作用
       let t = aim.targetId ? findById(aim.targetId) : null;
       if (!t) t = caster;
@@ -287,6 +292,7 @@ export const FX = {
     const pl = payload(spell);
     const harmful = pl.dmg > 0 && !(pl.heal || pl.ward || pl.haste);
     if (spell.target === 'self') return caster.id;
+    if (spell.target === 'aim' && harmful) return null;   // 狙って撃つ術は、相手を選ばない
     if (spell.target === 'ally' || (!spell.target && !harmful)) {
       let best = null, worst = 2;
       for (const m of G.mages) {

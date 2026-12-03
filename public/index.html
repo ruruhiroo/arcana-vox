@@ -191,8 +191,8 @@
   .slot.item.ic { width: 66px; height: 66px; min-height: 0; padding: 0; background: radial-gradient(circle at 50% 42%, rgba(70,58,44,.55), rgba(8,6,5,.88) 72%); border-color: #4a3e2c; box-shadow: inset 0 0 14px rgba(0,0,0,.9); }
   .slot.item.ic .pic { position: absolute; inset: 3px; display: block; }
   .slot.item.ic .pic img, .slot.item.ic .pic svg { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,.8)); }
-  .slot.item.ic .k { top: 1px; right: 4px; font-size: 13px; text-shadow: 0 0 4px #000, 0 0 2px #000; }
-  .slot.item.ic .c { position: absolute; right: 5px; bottom: 1px; font-size: 16px; font-family: 'Cinzel', serif; text-shadow: 0 0 4px #000, 0 0 3px #000; }
+  .slot.item.ic .k { top: 2px; left: 3px; right: auto; min-width: 15px; padding: 0 3px; font-size: 12px; line-height: 16px; text-align: center; background: rgba(0,0,0,.72); border: 1px solid rgba(216,180,106,.45); border-radius: 3px; text-shadow: none; }
+  .slot.item.ic .c { position: absolute; right: 3px; bottom: 2px; padding: 0 4px; line-height: 17px; background: rgba(0,0,0,.72); border-radius: 3px; font-size: 15px; font-family: 'Cinzel', serif; text-shadow: 0 0 4px #000, 0 0 3px #000; }
   .slot.item.ic.dim { opacity: 1; } .slot.item.ic.dim .pic { opacity: .3; filter: grayscale(1); } .slot.item.ic.dim .c { color: #8a8070; }
   .slot.item.ic.empty { opacity: .55; }
   /* 古文書に記された言霊の字 */
@@ -370,6 +370,13 @@
   /* ---- 所持品 ---- */
   #inv #hotbar { pointer-events: auto; opacity: 1 !important; position: static !important; left: auto !important; bottom: auto !important; transform: none !important; display: flex; justify-content: center; gap: 8px; }
   #inv .invbar { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(196,164,104,.22); }
+  #invMats { display: flex; gap: 8px; justify-content: center; }
+  #invMats .islot.mat { position: relative; width: 92px; height: 58px; aspect-ratio: auto; display: block; cursor: default; }
+  #invMats .islot.mat .pic { position: absolute; left: 4px; top: 4px; width: 34px; height: 34px; }
+  #invMats .islot.mat .pic img, #invMats .islot.mat .pic svg { width: 100%; height: 100%; object-fit: contain; }
+  #invMats .islot.mat .mn { position: absolute; left: 4px; right: 4px; bottom: 3px; font-size: 11.5px; color: #cfc4a8; text-align: left; white-space: nowrap; }
+  #invMats .islot.mat .c { position: absolute; right: 7px; top: 8px; font: 20px 'Cinzel', serif; color: #fff; }
+  #invMats .islot.mat.none { opacity: .45; }
   #inv .invbar .ibl { font-size: 12px; letter-spacing: .5em; color: #a89a7a; text-align: center; margin-bottom: 8px; }
   #inv #hotbar .slot { width: 64px; min-height: 64px; height: 64px; }
   #inv #hotbar .slot { cursor: pointer; }
@@ -590,7 +597,7 @@
   #hotbar .slot { width: 58px; min-height: 58px; height: 58px; padding: 0; background: radial-gradient(circle, rgba(20,16,12,.55), rgba(6,5,8,.35)); border: 1px solid rgba(196,164,104,.28); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 3px 10px rgba(0,0,0,.45); }
   #hotbar .slot.empty { opacity: .45; }
   #hotbar .slot.held { border-color: rgba(240,210,140,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 16px rgba(230,190,110,.45), inset 0 0 12px rgba(230,190,110,.18); }
-  #hotbar .slot .k { top: auto; bottom: 1px; right: 4px; font-size: 10.5px; color: rgba(216,190,130,.6); }
+  #hotbar .slot .k { top: 2px; bottom: auto; left: 3px; right: auto; font-size: 11.5px; color: rgba(236,210,150,.95); }   /* キーの番号は左上、個数は右下(重ならないように) */
 
   #dragonHud { top: auto; bottom: 96px; width: min(820px, 64vw); padding: 0; text-align: left; background: none; border: none; box-shadow: none; }
   #dragonName { font-size: 17px; letter-spacing: .2em; color: #e6dcc2; text-shadow: 0 0 8px #000, 0 1px 1px #000; padding-left: 2px; }
@@ -753,7 +760,8 @@
       </div>
     </div>
     <div class="invbar"><div class="ibl">荷 物</div><div id="invBar"></div></div>
-    <div class="ikeys">荷物は6枠。左クリックで使う／装備する・右クリックで足元に置く・引きずって並べ替え。<br>装着品をクリックすると空き枠へ外す。</div>
+    <div class="invbar"><div class="ibl">素 材 袋</div><div id="invMats"></div></div>
+    <div class="ikeys">荷物は6枠(素材は別の袋)。左クリック: 使う／装備する ・ 右クリックか G: 捨てる ・ 引きずる: 並べ替え。<br>装着品をクリックすると空き枠へ外す。</div>
   </div>
   <div class="itip hidden" id="invTip"></div>
 </div>

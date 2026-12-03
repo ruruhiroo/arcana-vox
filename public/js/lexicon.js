@@ -99,10 +99,13 @@ export const WORDS = [
   { id: 'water', text: '清流', ruby: 'せいりゅう', cat: 'effect', val: 'water', cost: 7, attack: true,
     alias: ['清流', 'せいりゅう', 'アクア', 'あくあ', '流れよ', 'ながれよ', '押し流せ', 'おしながせ'],
     hint: '「水は形を持たず、ゆえに全てを呑む」', meaning: '攻撃:清流。水を浴びせて押し流し、6秒のあいだ濡らす。濡れた敵は氷で凍りつき、雷の傷が1.3倍になる。燃焼は消える。' },
+  { id: 'aim', text: '彼方へ', ruby: 'かなたへ', cat: 'target', val: 'aim', cost: 0,
+    alias: ['彼方へ', '彼方', 'かなたへ', 'かなた', '遥か', 'はるか', '貴方へ', 'あなたへ', '貴方', '刀へ', '肩へ'],
+    hint: '「指した先へ、ただ真っ直ぐに」', meaning: '対象:狙った向き。形が無ければ、魔弾を一つ真っ直ぐ撃つ(自分で狙って当てる)。' },
   { id: 'enemy', text: '汝に', ruby: 'なんじに', cat: 'target', val: 'enemy', cost: 0,
     alias: ['汝に', '汝', 'なんじ', '敵に', 'てきに',
       /* 音声認識の聞き違い: 仇なす汝に → アドランス何時に など */ '何時に', '何時', '仇なす', 'あだなす', 'アドランス', 'あどらんす', 'アダナス', '何児に', '難事に'],
-    hint: '「指し示すは、我と相容れぬもの」', meaning: '対象:敵のみに作用する。' },
+    hint: '「指し示すは、我と相容れぬもの」', meaning: '対象:敵のみに作用する。形が無ければ、狙わずとも向いた先の敵に直に届く。' },
   { id: 'self', text: '我に', ruby: 'われに', cat: 'target', val: 'self', cost: 0,
     alias: ['我に', '我が身', 'わがみ', 'われに'],
     hint: '「全ての力は、まず己に還る」', meaning: '対象:自分のみに作用する。(攻撃も自分に当たる)' },
@@ -188,6 +191,7 @@ const PHRASES_RUBY = {
   "poison": "{蝕毒|しょくどく}の{霧|きり}を{纏|まと}わせよ",
   "water": "{清流|せいりゅう}となりて{押|お}し{流|なが}せ",
   // 対象: 最初の呼びかけ
+  "aim": "{遥|はる}か{彼方|かなた}へ",
   "enemy": "{仇|あだ}なす{汝|なんじ}に",
   "self": "{我|われ}に{加護|かご}を",
   "ally": "{共|とも}に{歩|あゆ}む{同胞|はらから}に",
@@ -309,11 +313,11 @@ export const UTILITY_WORDS = ['blink', 'levitate', 'survey', 'cleanse', 'recall'
 export const SWORN_ART = { fire: 'flamejet', ice: 'frostwave', thunder: 'sparkstep', wind: 'gust', holy: 'sanctum', void: 'blink' };
 // 蘇生と大技に使う魔力(魔力の上限の初期値と同じ = 満ちた魔力をまるごと)
 export const BIG_COST = 100;
-export const STARTER_WORDS = ['heal', 'ward', 'light', 'might', 'enemy', 'self', 'ally'];
+export const STARTER_WORDS = ['heal', 'ward', 'light', 'might', 'aim', 'self', 'ally'];
 // 古文書から出る言霊の、出やすさ(覚えてほしい順)。数が大きいほど先に出やすい。ここに無い言霊は 1
 //   まず「出し方」(穿槍が最優先)、次に術を強くする修飾と攻めの効果、探索の術は後回し。二つ目の属性はめったに出ない
 export const WORD_PRIORITY = {
-  lance: 150,
+  lance: 150, enemy: 30,
   nova: 9, rain: 9, wall: 6, orbit: 6, enchant: 6,
   max: 6, dual: 5, homing: 5, chain: 5, split: 4, swift: 4, eternal: 3, rune: 3, spite: 2,
   impact: 5, freeze: 5, bind: 4, poison: 4, water: 3,
@@ -747,7 +751,7 @@ export function formula(spell) {
   if (!spell.words.length) return '—';
   const parts = [];
   if (spell.title) parts.push(`《${spell.title}》${spell.callName ? '「' + spell.callName + '」' : ''}`);
-  const tgt = { enemy: '敵', self: '自己', ally: '味方' };
+  const tgt = { enemy: '敵', self: '自己', ally: '味方', aim: '狙い' };
   if (spell.target) parts.push(`対象[${tgt[spell.target]}]`);
   if (spell.elements.length) parts.push(spell.elements.map(e => ELEMENTS[e].name).join('+'));
   if (spell.effects.length) parts.push(spell.effects.map(e => ({ heal: '癒', ward: '護', haste: '速' })[e]).join('+'));
@@ -760,7 +764,7 @@ export function formula(spell) {
   if (spell.spite) mods.push('逆境');
   if (spell.rune) mods.push('罠');
   let s = parts.join(' × ');
-  s += spell.form ? ` → ${formName[spell.form]}` : (spell.effects.length || spell.target ? ' → 直接' : '');
+  s += spell.form ? ` → ${formName[spell.form]}` : (spell.target === 'aim' ? ' → 魔弾' : spell.effects.length || spell.target ? ' → 直接' : '');
   if (mods.length) s += ` [${mods.join(' ')}]`;
   s += `  威力${Math.round(spell.power * 100)}% 消費${spell.cost}`;
   if (!spell.released) s += ' (略式)';

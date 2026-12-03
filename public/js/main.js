@@ -7,7 +7,7 @@ import { dragonElement, DRAGON_PROFILES } from './dragon-profiles.js';
 import { dragonHp } from './dragon-rules.js';
 import { updateArena, arenaDoorNear, openArenaDoor } from './arena-room.js';
 import { findFreePosition } from './dungeon.js';
-import { carryRoom, addCarry, carryOrder, migrateCarry, gearKey } from './carry.js';
+import { carryRoom, addCarry, carryOrder, migrateCarry, gearKey, MATERIALS, MAT_CAP, isMat } from './carry.js';
 // 詠唱迷宮 ARCANA VOX — 本体
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -301,7 +301,7 @@ async function startGame({ tutorial = false } = {}) {
       G.roomCode = p2p ? code : '';
       seed = w.seed; floor = w.floor ?? 0;
       G.resumeFloor = 0;                       // 仲間との旅は、ひとり旅の記録の続きからは始めない
-      net.enableVoice(w.players, getAudioCtx()).then(ok => UI.log(ok ? 'VC接続: 近くの魔導師の声が聞こえる' : 'VCは利用できない(マイク未許可)', '#b0d0ff'));
+      net.enableVoice(w.players, getAudioCtx()).then(ok => UI.log(ok ? 'VC接続: 近くの魔導師の声が聞こえる' : 'マイクを開けず、仲間に声が届いていない(数秒おきにやり直す)', '#b0d0ff'));
     } catch (e) {
       hideLoading(0);
       $('startBtn').disabled = false;
@@ -611,6 +611,7 @@ function makePortal(pos) {
 const MAT_COLORS = { shard: 0xd8a0ff, herb: 0x6aff7a, crystal: 0x6ab0ff, bone: 0xe8dcc0, iron: 0xa0a0b0, scroll: 0xffe08a, potion: 0xff6a6a, ether: 0x6a8aff, amulet: 0x9fd8ff, flash: 0xffffff, lantern: 0xffd27a, frag: 0xe8d0a0, tome_fire: 0xff7a30, tome_ice: 0x8fd8ff, tome_thunder: 0xc8b8ff, tome_wind: 0x9effc8, tome_holy: 0xfff0b0, tome_void: 0xb070ff };
 function addPickup(id, kind, pos, data = {}) {
   // 見た目は props.js (古文書・霊草・魔晶・宝箱・戦利品)
+  if (kind === 'loot' && /^D/.test(id)) data.dropped = true;   // 誰かが置いた物(光の柱を立てない)
   const g = makePickupMesh(kind, data, MAT_COLORS);
   if (kind === 'chest' || kind === 'herb' || kind === 'crystal' || kind === 'mushroom' || kind === 'oddshroom') g.rotation.y = rand(0, Math.PI * 2);
   g.position.copy(pos);
@@ -715,7 +716,7 @@ function chooseElement(el) {
   }
   const prev = G.affinity;
   if (prev && BOOK.starterGrant === prev) { G.known.delete(prev); BOOK.known = [...G.known]; }
-  if (prev) { const base = expandChant(`汝に ${WORD_BY_ID[prev].core}`), auto = base + ' ' + callName(compile(base, null)); BOOK.spells = BOOK.spells.filter(s => !(s.name === `初級${EL_KIND[prev]}魔術` && (s.auto || s.text === auto))); }
+  if (prev) { const autos = ['彼方へ', '汝に'].map(t => { const base = expandChant(`${t} ${WORD_BY_ID[prev].core}`); return base + ' ' + callName(compile(base, null)); }); BOOK.spells = BOOK.spells.filter(s => !(s.name === `初級${EL_KIND[prev]}魔術` && (s.auto || autos.includes(s.text)))); }
   BOOK.starterGrant = null;
   setupStarter(el);
   try { localStorage.setItem('arcana_el', el); } catch {}
@@ -811,8 +812,8 @@ function setupStarter(el) {
   const name = `初級${EL_KIND[el]}魔術`;
   G.starterSpell = name;
   if (!BOOK.spells.some(s => s.name === name)) {
-    const base = expandChant(`汝に ${WORD_BY_ID[el].core}`);
-    BOOK.spells.unshift({ name, auto: true, text: base + ' ' + callName(compile(base, null)), memo: '狙った敵を直接撃つ、最初の攻撃。出し方(穿槍など)を足すと中級になる。' });
+    const base = expandChant(`彼方へ ${WORD_BY_ID[el].core}`);
+    BOOK.spells.unshift({ name, auto: true, text: base + ' ' + callName(compile(base, null)), memo: '狙った向きへ魔弾を撃つ、最初の攻撃(照準を敵に合わせて唱える)。出し方(穿槍など)を足すと中級になる。古文書で「汝に」を得れば、狙わずに当たる術も書ける。' });
   }
   saveBook();
 }
@@ -822,7 +823,7 @@ const invFull = k => carryRoom(G.inv,k)<=0;
 // 道具を足す。持ちきれない分は足さずに、足せた数を返す
 function invAdd(k, n = 1, quiet = false) {
   const got=addCarry(G.inv,k,n);
-  if (got < n && !quiet) UI.log(`${itemName(k)}はもう持てない(6枠・1種類 ${INV_CAP}個まで)`, '#a8a090');
+  if (got < n && !quiet) UI.log(isMat(k) ? `${itemName(k)}はもう持てない(素材袋は 1種類 ${MAT_CAP}個まで)` : `${itemName(k)}はもう持てない(6枠・1種類 ${INV_CAP}個まで)`, '#a8a090');
   return got;
 }
 function spillItem(k,pos=G.player.pos,gear=null){const id=`D${G.netId||0}_${lootCounter++}`,p=findFreePosition(pos,.15,{maxDistance:8})||pos.clone();addPickup(id,'loot',p,{mat:k,gear,noPick:performance.now()+2500});G.net?.send({t:'loot',items:[{id,mat:k,gear,x:p.x,y:p.y,z:p.z}]});}
@@ -1513,6 +1514,7 @@ addEventListener('keydown', e => {
   }
   if (invOpen()) {
     if (e.code === 'Escape' || e.code === binds.inventory) { e.preventDefault(); closeInventory(); }
+    else if (e.code === binds.drop || e.code === 'Delete') { e.preventDefault(); const k = hbHover >= 0 && G.quick[hbHover] && G.inv[G.quick[hbHover]] ? G.quick[hbHover] : invHover && G.inv[invHover] ? invHover : null; if (k) { dropItem(k); $('invTip').classList.add('hidden'); UI.renderHotbar(); renderInventory(); } else UI.log('捨てたい物にカーソルを乗せてから押す', '#a8a090'); }
     else if (invHover) { const n = [1, 2, 3, 4, 5, 6].findIndex(i => e.code === binds['item' + i]); if (n >= 0) { e.preventDefault(); setQuick(n, invHover); } }
     else if (e.code === binds.grimoire) { e.preventDefault(); closeInventory(false); openBook('grimoire'); }
     return;
@@ -1831,7 +1833,7 @@ const ITEM_INFO = {
   ether: ['魔力薬', '飲むと数秒かけて魔力が55戻る'], amulet: ['護符', '守護の障壁を張る'], flash: ['閃光玉', '周りの魔物を怯ませる'], lantern: ['導灯', 'この層の地図を照らす'],
   scroll: ['古文書', '読むと新しい言霊を一つ覚える(読んだ本人だけ)'], herb: ['霊草', '調合の素材'], crystal: ['魔晶', '調合の素材'], bone: ['骨片', '調合の素材'], iron: ['鉄屑', '調合の素材'], frag: ['古文書の断片', '三枚そろうと言霊が読める'],
 };
-function itemName(k) { if(k.startsWith('gear_'))return BOOK.bag.find(it=>gearKey(it)===k)?.name||'装備品'; if (k.startsWith('scroll_')) { const w = WORD_BY_ID[k.slice(7)]; return w ? `古文書『${w.core}』` : '古文書'; } if (k.startsWith('tome_')) { const lv = (BOOK.mastery || {})[k.slice(5)] || 0; return `${EL_NAME[k.slice(5)]}の秘伝書${lv < 3 ? ' ' + TOME_VOL[lv] : ''}`; } return ITEM_INFO[k]?.[0] || k; }
+function itemName(k) { if(k.startsWith('gear_'))return BOOK.bag.find(it=>gearKey(it)===k)?.name||'装備品'; if (k.startsWith('scroll_')) { const w = WORD_BY_ID[k.slice(7)]; return w ? `古文書『${w.core}』` : '古文書'; } if (k.startsWith('tome_')) { const lv = (BOOK.mastery || {})[k.slice(5)] || 0; return `${EL_NAME[k.slice(5)]}の秘伝書${lv < 3 ? ' ' + TOME_VOL[lv] : ''}`; } return ITEM_INFO[k]?.[0] || MAT_INFO[k]?.[0] || k; }
 const TOME_VOL = ['第一巻', '第二巻', '終巻']; // 秘伝書は全三巻
 const USABLE = ['ether', 'amulet', 'flash', 'lantern'];
 G.itemName = k => itemName(k);
@@ -1859,7 +1861,7 @@ function dropItem(k) {
   const p = G.player; if (!G.inv[k] || !p) return;
   G.inv[k]--;
   const f = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
-  const pos = p.pos.clone().addScaledVector(f, 1.6);
+  const pos = p.pos.clone().addScaledVector(f, 1.6).add(new THREE.Vector3(rand(-0.45, 0.45), 0, rand(-0.45, 0.45)));   // 続けて置いても重ならないように、少しずらす
   const id = `D${G.netId || 0}_${lootCounter++}`;
   const gear=k.startsWith('gear_')?BOOK.bag.find(it=>gearKey(it)===k):null;
   if(gear){BOOK.bag=BOOK.bag.filter(it=>it!==gear);saveBook();}
@@ -1868,7 +1870,7 @@ function dropItem(k) {
   UI.log(`${itemName(k)}を落とした`, '#cfe8ff'); UI.renderHotbar();
 }
 // 所持品: 装備4枠 + 能力の印 + 道具と予備の装備の升目。名前や効果は札(マウスを乗せると出る)にだけ
-let armDiscard = null, invHover = null;
+let armDiscard = null, invHover = null, hbHover = -1;
 function tipHtml(o) {
   if (o.k) {
     if (o.k.startsWith('scroll_')) {
@@ -1896,6 +1898,9 @@ function renderInventory() {
   $('invTotals').innerHTML = [['hp', 100 + t.maxHp, '生命の上限'], ['mp', 100 + t.maxMp, '魔力の上限'], ['power', 100 + Math.round(t.power * 100), '術の威力(基本 100)'], ['regen', '毎秒' + Math.round(3 * Math.max(0.25, 1 + t.regen) * 10) / 10, '魔力が戻る速さ(基本 毎秒3)'], ['cost', 100 + Math.round(t.costMul * 100), '術に使う魔力(基本 100)']]
     .map(([k, v, n]) => `<span title="${n}">${STAT_ICON[k]}${v}</span>`).join('')
     + (profSummary().length ? `<div class="profrow">${profSummary().map(s => `<span title="${rankName(s.lv)} ・ 熟練 ${s.xp}${s.next ? ' / 次の階梯まで ' + (s.next - s.xp) : ' (極めた)'}"><b>${profTitle(s.el, s.lv)}</b><i style="--p:${s.next ? Math.round((s.xp / s.next) * 100) : 100}%"></i></span>`).join('')}</div>` : '');
+  // 素材袋: 6枠とは別。調合に使うだけの物
+  const mats = $('invMats');
+  if (mats) mats.innerHTML = MATERIALS.map(k => { const c = G.inv[k] || 0; return `<div class="islot mat${c ? '' : ' empty none'}" data-k="${k}" title="${itemName(k)}"><span class="pic">${itemIcon(k)}</span><span class="mn">${itemName(k)}</span><span class="c">${c}</span></div>`; }).join('');
   // 操作
   const tip = $('invTip');
   const find = el => el.dataset.k ? { k: el.dataset.k } : el.dataset.uid ? { it: BOOK.bag.find(x => x.uid === el.dataset.uid) } : el.dataset.worn ? { it: BOOK.equip[el.dataset.worn], worn: true } : null;
@@ -1962,14 +1967,14 @@ let hotbarHome = null;
   });
   hb.addEventListener('mousemove', e => {
     if (!invOpen()) return;
-    const tip = $('invTip'), k = keyAt(slotOf(e));
+    const tip = $('invTip'), k = keyAt(hbHover = slotOf(e));
     if (!k) { tip.classList.add('hidden'); return; }
     const it = k.startsWith('gear_') ? BOOK.bag.find(x => x.uid === k.slice(5)) : null;
-    tip.innerHTML = tipHtml(it ? { it } : { k }) + '<div class="hint">左クリック: ' + (it ? '装備する' : '使う') + ' / 右クリック: 足元に置く / 引きずる: 並べ替え</div>';
+    tip.innerHTML = tipHtml(it ? { it } : { k }) + '<div class="hint">左クリック: ' + (it ? '装備する' : '使う') + ' / 右クリック・' + keyOf('drop') + ': 捨てる / 引きずる: 並べ替え</div>';
     tip.classList.remove('hidden');
     tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 16) + 'px'; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
   });
-  hb.addEventListener('mouseleave', () => { if (invOpen()) $('invTip').classList.add('hidden'); });
+  hb.addEventListener('mouseleave', () => { hbHover = -1; if (invOpen()) $('invTip').classList.add('hidden'); });
 }
 function hotbarBack() { const hb = $('hotbar'), hud = $('hud'); if (hb && hud && hb.parentNode !== hud) hud.insertBefore(hb, hotbarHome && hotbarHome.parentNode === hud ? hotbarHome : null); }
 function closeInventory(resume = true) { hotbarBack(); $('invTip').classList.add('hidden'); invEl.classList.add('hidden'); G.uiOpen = false; if (resume) resumeLock(); }
@@ -2455,6 +2460,7 @@ const netWait = [];
 function onNet(m) {
   if (!G.netReady) { netWait.push(m); return; }
   switch (m.t) {
+    case 'vcok': UI.log('VC接続: マイクが開けた。仲間に声が届く', '#b0d0ff'); break;
     case 'roster': { setTimeout(refreshMp, 0);
       G.hostId = m.hostId; const wasHost = G.isHost; G.isHost = G.net.isHost;
       if (!wasHost && G.isHost) UI.log('あなたが部屋の主になった', '#ffe08a');
@@ -2487,6 +2493,7 @@ function onNet(m) {
     case 'eatk': { if (G.isHost) break; const e = G.enemies.find(o => o.id === m.id); if (e && e.alive) { if (m.v) e.startSwing(m.v); else e.attackAnim = 1; } break; }
     case 'es': {
       if (G.isHost) break;
+      if (G.floorStats && m.k > G.floorStats.kills) G.floorStats.kills = m.k;   // 討伐数は部屋の主に合わせる
       if(G.dungeon?.arena&&['dormant','opening','open','active','cleared'].includes(m.arena)){if(m.arena==='opening'&&G.dungeon.arena.phase!=='opening')G.dungeon.arena.openAt=G.time;G.dungeon.arena.phase=m.arena;}
       for (const [id, x, z, yaw, hp, dragon] of m.e) {
         const e = G.enemies.find(o => o.id === id); if (!e || !e.alive) continue;
@@ -2516,7 +2523,8 @@ function onNet(m) {
       if (m.reset && !G.noSave) UI.banner('全滅', '魔導書は白紙に戻った — 覚えた言霊も、書いた呪文も、装備も、すべて失った', 5); else if (m.floor > 0) UI.banner(`第${m.floor}層`, '迷宮は形を変えた', 3);
       if (!m.reset && !m.sync) maybeOfferBoon(m.floor); break;
     case 'fsync': applyFloorSync(m); break;
-    case 'arenaOpen': {const who=findMage('p'+m.from);if(G.isHost&&who?.alive&&arenaDoorNear(who.pos)&&(G.floorStats?.kills||0)>=sealNeed())openArenaDoor();break;}
+    case 'arenaOpen': {const who=findMage('p'+m.from);if(!G.isHost)break;const left=sealNeed()-(G.floorStats?.kills||0);if(who?.alive&&left<=0&&G.dungeon?.arena?.gates.some(g=>Math.hypot(who.pos.x-g.x,who.pos.z-g.z)<7))openArenaDoor();else if(G.dungeon?.arena?.phase==='dormant')G.net.send({t:'arenaNo',to:m.from,left});break;}
+    case 'arenaNo': UI.log(m.left>0?`封印はまだ固い — 部屋の主の数えでは、あと ${m.left} 体`:'封印の大扉が応えない — もう一度、扉のすぐ前で試せ','#d8b8ff');break;
     case 'portalReq': if (G.isHost) nextFloor(); break;
     case 'flash': if (G.isHost) for (const e of G.enemies) if (e.alive && Math.hypot(e.pos.x - m.x, e.pos.z - m.z) < 10) e.stun = 2.5; break;
     case 'down': { const r = findMage('p' + m.from); if (r) UI.log(`${r.name}が${m.pvp ? '討たれた' : '倒れた'}`, '#ff9a8a'); if (m.pvp && m.by === G.player.id) G.player.kills++; break; }
@@ -2561,7 +2569,7 @@ function netTick(dt) {
   }
   if (G.isHost && esT <= 0) {
     esT = 0.1;
-    G.net.send({ t: 'es', arena:G.dungeon?.arena?.phase, e: G.enemies.filter(e => e.alive).map(e => [e.id, +e.pos.x.toFixed(2), +e.pos.z.toFixed(2), +e.yaw.toFixed(2), Math.round(e.hp), e.dragon ? { ...e.dragon, maxHp: e.maxHp } : null]) });
+    G.net.send({ t: 'es', k: G.floorStats?.kills || 0, arena:G.dungeon?.arena?.phase, e: G.enemies.filter(e => e.alive).map(e => [e.id, +e.pos.x.toFixed(2), +e.pos.z.toFixed(2), +e.yaw.toFixed(2), Math.round(e.hp), e.dragon ? { ...e.dragon, maxHp: e.maxHp } : null]) });
   }
   for (const m of G.mages) if (m.kind === 'remote') G.net.positionVoice(m.netId, m.pos.x, m.pos.z);
 }

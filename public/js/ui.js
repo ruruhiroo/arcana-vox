@@ -96,6 +96,7 @@ export function loadBook() {
     }
     BOOK.chantVer = 5;
   }
+  if (!BOOK.known.includes('aim')) { BOOK.known.push('aim'); (BOOK.understood ||= []).push('aim'); }   // 狙って撃つ言霊は、誰でも最初から使える
   if (BOOK.chantVer < 6) BOOK.chantVer = 6;
   if (BOOK.chantVer < 7) {
     // 出し方の言霊: 発射(穿槍)は最初から使える。威力アップの魔法(覇気)も最初から

@@ -61,3 +61,15 @@ test('checkpoint is JSON-only and keeps the actual sanctuary, seed, loot and ene
 test('each held item gets a spirit hand and a stable prop-relative grip',()=>{
  for(const key of ['ether','herb','crystal','bone','iron','scroll_fire','tome_ice','gear_ring']){const profile=itemGripProfile(key,new THREE.Vector3(.09,.16,.06)),hand=makeItemGrip(profile);assert.ok(hand.getObjectByName('fp_hand'));assert.ok(new THREE.Box3().setFromObject(hand).getSize(new THREE.Vector3()).length()<.6);}
 });
+
+test('carry: materials go to their own pouch and never take one of the six slots', async () => {
+  const { MATERIALS, MAT_CAP, carryKeys } = await import('../public/js/carry.js');
+  const inv = {};
+  for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) assert.equal(addCarry(inv, k), 1);
+  for (const m of MATERIALS) assert.equal(addCarry(inv, m, 3), 3);          // 6枠が埋まっていても入る
+  assert.equal(addCarry(inv, 'herb', 99), MAT_CAP - 3);
+  assert.equal(carryKeys(inv).length, 6);
+  assert.ok(!carryOrder(inv, ['herb', 'a']).includes('herb'));
+  const m = migrateCarry({ herb: 4, ether: 2, crystal: 30 }, ['herb', 'ether'], []);
+  assert.equal(m.inv.herb, 4); assert.equal(m.inv.crystal, MAT_CAP); assert.deepEqual(m.quick.filter(Boolean), ['ether']);
+});

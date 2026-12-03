@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowSprite } from './textures.js';
 import { G } from './state.js';
-import { itemModel, equipmentModel } from './icons3d.js';
+import { itemModel, equipmentModel, icon3d, gear3d } from './icons3d.js';
 // Blender の模型の中から名前で部品を探す(書き出しで lid → lid001 のように番号が付くことがある)
 const part = (o, name) => { let hit = null; const re = new RegExp('^' + name + '(_?\\.?\\d+)?$'); o.traverse(x => { if (!hit && re.test(x.name)) hit = x; }); return hit; };
 // ときどき小さくきらめく(見つけやすさのため。光の輪や浮遊はしない)
@@ -281,7 +281,25 @@ function makeLoot(mat, color) {
 
 // 拾える物の目印。古文書は高い光の柱、ほかは低い灯り
 const BEACON = { scroll: [0xffd86a, 3.2, 1], loot: [0xcfe8ff, 1.3, 0.6], herb: [0x9aff7a, 1.1, 0.5], crystal: [0x6ab0ff, 1.1, 0.5] };
+// 落ちている道具・装備の上に、持ち物欄と同じ絵の札を浮かべる(何が落ちているか、ひと目で分かるように)
+const TAG_TEX = new Map();
+function addTag(g, data) {
+  let u = null;
+  try { u = data.gear ? gear3d(data.gear) : data.mat ? icon3d(data.mat.startsWith('scroll_') ? 'scroll' : data.mat) : null; } catch {}
+  if (!u) return;
+  let tex = TAG_TEX.get(u); if (!tex) { tex = new THREE.TextureLoader().load(u); tex.colorSpace = THREE.SRGBColorSpace; TAG_TEX.set(u, tex); }
+  const s = 1 / (g.scale.y || 1);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  tag.scale.setScalar(0.5 * s); tag.position.y = 1.0 * s; tag.renderOrder = 4;
+  g.add(tag);
+}
 function addBeacon(g, kind, data) {
+  if (kind === 'loot') addTag(g, data);
+  if (data?.dropped) {   // 自分たちで置いた物: 光の柱は立てず、足元の細い輪だけ
+    const s = 1 / (g.scale.y || 1);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.39, 24), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 * s; ring.scale.setScalar(s);
+    g.add(ring); return g;
+  }
   const b = data?.gear ? [0xffc94a, 2.2, 0.9] : data?.mat?.startsWith?.('scroll') || data?.mat === 'frag' || data?.mat?.startsWith?.('tome') ? BEACON.scroll : BEACON[kind];
   if (!b) return g;
   const [color, h, k] = b, s = 1 / (g.scale.y || 1);

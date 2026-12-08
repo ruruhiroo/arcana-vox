@@ -587,7 +587,7 @@
     background: repeating-conic-gradient(from -1deg, rgba(210,180,120,.55) 0 2deg, transparent 2deg 30deg);
     -webkit-mask-image: radial-gradient(circle, transparent 66%, #000 66.5%, #000 69.5%, transparent 70%); mask-image: radial-gradient(circle, transparent 66%, #000 66.5%, #000 69.5%, transparent 70%); }
   #mapRing::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(210,180,120,.0); }
-  #log { top: 226px; right: 26px; width: 380px; font-size: 13.5px; opacity: .9; }
+  #log { top: max(226px, 41vh); right: 26px; width: 380px; font-size: 13.5px; opacity: .9; }
   #log div { margin: 4px 0; letter-spacing: .03em; }
 
   #crosshair::before, #crosshair::after { display: none; }

@@ -327,7 +327,7 @@ export const FX = {
     G.onBlast?.(center.clone(), radius, spell, local);
     G.onImpact?.(center.clone(), spell, local, caster);
     flash(center.clone().setY(1.2), color, 40, 0.35, radius * 3);
-    for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2; const v = new THREE.Vector3(Math.cos(a), rand(0, 0.4), Math.sin(a)).multiplyScalar(radius * 2.2); G.particles.emit(center.clone().setY(0.6), v, color, 0.6, 0.5); }
+    for (let i = 0; i < 36; i++) { const a = Math.random() * Math.PI * 2; const v = new THREE.Vector3(Math.cos(a), rand(0, 0.4), Math.sin(a)).multiplyScalar(radius * 2.2); G.particles.emit(center.clone().setY(0.6), v, color, 0.6, 0.5); }
     sfx.impact(spell.elements, center);
     if (!local) return;
     for (const t of allTargets()) {
@@ -646,11 +646,9 @@ export const FX = {
       // 尾を引く光
       p.mesh.position.copy(p.pos);
       p.mesh.userData.tick?.(dt, p.vel);
-      G.particles.emit(p.pos.clone().add(rv(0.08)), rv(0.4), p.color, 0.4, 0.3);
       if (hit || end) {
         const pw = p.team === 'monster' ? 0.45 : p.spell.power;
         bigImpact(p.pos.clone(), p.color, pw, p.spell.elements);
-        impactRing(p.pos.clone(), p.color, pw);
         flash(p.pos, p.color, 30 + pw * 20, 0.32, 14 + pw * 4);
         // 壁に当たった: 強い術なら壁を砕く(判定は術者の端末で)
         if (end && !hit && p.team !== 'monster' && isWallAt(p.pos.x, p.pos.z)) G.onWallHit?.(p.pos.clone(), p.spell, p.local);

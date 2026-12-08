@@ -136,6 +136,19 @@ export function glowSprite(color = '#ffffff') {
   return t;
 }
 
+// 十字のきらめき(四つの尖った腕を持つ星)。拾える物の目印と、術の余韻に使う
+export function starSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); g.translate(64, 64);
+  const arm = (len, w) => { g.beginPath(); g.moveTo(0, -len); g.quadraticCurveTo(w, -w, len, 0); g.quadraticCurveTo(w, w, 0, len); g.quadraticCurveTo(-w, w, -len, 0); g.quadraticCurveTo(-w, -w, 0, -len); g.fill(); };
+  g.fillStyle = 'rgba(255,255,255,.3)'; arm(62, 6);
+  g.fillStyle = '#ffffff'; arm(56, 2.5);
+  const grd = g.createRadialGradient(0, 0, 0, 0, 0, 20); grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(-20, -20, 40, 40);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function runeCircleTex() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');

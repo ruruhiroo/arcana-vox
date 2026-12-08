@@ -55,6 +55,8 @@ export function makeBolt(elements, color, power = 1, hostile = false) {
   const g = new THREE.Group(), s = Math.min(1.7, 0.75 + power * 0.35);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.scale.setScalar(1.25 * s); glow.material.opacity = 0.8; g.add(glow);
+  // 白く灼けた小さな芯(色は外側の一色だけに絞る)
+  if (el !== 'void') { const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 })); core.scale.setScalar(0.36 * s); g.add(core); }
   const head = new THREE.Group(); g.add(head);          // 進む向きへ向ける部分
   const trails = [], spin = [];
   const trail = (c, w, n, j = 0) => { if (G.dbgNoTrail) return null; const t = new Trail(c, w * s * 0.75, n, j); G.scene.add(t.mesh); trails.push(t); return t; };
@@ -64,13 +66,13 @@ export function makeBolt(elements, color, power = 1, hostile = false) {
     const hot = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.6, 8, 1, true), additive(0xfff0b0, 0.9)); hot.rotation.x = -Math.PI / 2; hot.position.z = 0.2; head.add(hot);
     head.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xb0a890 })));
     trail(0xff5a14, 0.3, 22); trail(0xffe0a0, 0.1, 12);
-    extra = dt => { flame.scale.set(1 + Math.sin(t * 40) * 0.15, 1 + Math.sin(t * 31) * 0.2, 1); if (Math.random() < dt * 40) G.particles.emit(g.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random(), (Math.random() - 0.5) * 0.8), Math.random() < 0.5 ? 0xff8a30 : 0xffd070, 0.3, 0.55); };
+    extra = dt => { flame.scale.set(1 + Math.sin(t * 40) * 0.15, 1 + Math.sin(t * 31) * 0.2, 1); if (Math.random() < dt * 14) G.particles.emit(g.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6 + Math.random(), (Math.random() - 0.5) * 0.8), Math.random() < 0.5 ? 0xff8a30 : 0xffd070, 0.3, 0.55); };
   } else if (el === 'ice') {
     const mat = new THREE.MeshStandardMaterial({ color: 0xe4f6ff, emissive: color, emissiveIntensity: 0.55, roughness: 0.08, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
     const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), mat); shard.scale.set(0.7, 0.7, 2.6); head.add(shard); spin.push([shard, 9]);
     for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), mat); m.scale.set(0.7, 0.7, 2); const p = new THREE.Group(); m.position.set(0.3, 0, 0.1); p.rotation.z = k * Math.PI * 2 / 3; p.add(m); head.add(p); spin.push([p, -6]); }
     trail(0x9fe4ff, 0.16, 18); trail(0xffffff, 0.05, 10);
-    extra = dt => { if (Math.random() < dt * 30) G.particles.emit(g.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.3 - Math.random() * 0.5, (Math.random() - 0.5) * 0.5), 0xd8f4ff, 0.12, 0.7); };
+    extra = dt => { if (Math.random() < dt * 10) G.particles.emit(g.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.3 - Math.random() * 0.5, (Math.random() - 0.5) * 0.5), 0xd8f4ff, 0.12, 0.7); };
   } else if (el === 'thunder') {
     head.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xb0b0b0 })));
     trail(0xd8b0ff, 0.09, 16, 0.5); trail(0xffffff, 0.04, 12, 0.3); trail(0x9a70ff, 0.07, 14, 0.8);
@@ -80,14 +82,14 @@ export function makeBolt(elements, color, power = 1, hostile = false) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.014, 6, 32), additive(color, 0.9)); head.add(ring); spin.push([ring, 4]);
     const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.01, 6, 28), additive(0xffffff, 0.8)); ring2.position.z = 0.35; head.add(ring2); spin.push([ring2, -5]);
     trail(color, 0.2, 22); trail(0xffffff, 0.06, 14);
-    extra = dt => { if (Math.random() < dt * 20) G.particles.emit(g.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.2 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3), 0xfff0b0, 0.1, 0.9); };
+    extra = dt => { if (Math.random() < dt * 8) G.particles.emit(g.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.2 + Math.random() * 0.4, (Math.random() - 0.5) * 0.3), 0xfff0b0, 0.1, 0.9); };
   } else if (el === 'void') {
     glow.material.opacity = 0.55;
     head.add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), new THREE.MeshBasicMaterial({ color: 0x030106 })));
     const shell = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), additive(color, 0.5, { side: THREE.BackSide })); head.add(shell);
     const disc = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.42, 32), additive(color, 0.45)); head.add(disc); spin.push([disc, 3]);
     trail(color, hostile ? 0.12 : 0.22, 20); if (!hostile) trail(0x4a1a80, 0.4, 14);   // 魔物の弾は、視界を塞がないよう細い尾だけ
-    extra = dt => { shell.scale.setScalar(1 + Math.sin(t * 18) * 0.08); if (Math.random() < dt * 36) { const off = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(0.7); G.particles.emit(g.position.clone().add(off), off.multiplyScalar(-2.4), color, 0.16, 0.28); } };  // 光が吸い込まれていく
+    extra = dt => { shell.scale.setScalar(1 + Math.sin(t * 18) * 0.08); if (Math.random() < dt * 16) { const off = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(0.7); G.particles.emit(g.position.clone().add(off), off.multiplyScalar(-2.4), color, 0.16, 0.28); } };  // 光が吸い込まれていく
   } else if (el === 'wind') {
     for (let k = 0; k < 2; k++) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.028, 6, 22, Math.PI * 1.15), additive(k ? 0xffffff : color, 0.8)); b.rotation.z = k * Math.PI; b.scale.set(1, 1, 0.3); const p = new THREE.Group(); p.add(b); p.rotation.x = k * 0.5; head.add(p); spin.push([p, 16 + k * 5]); }
     trail(color, 0.34, 16); trail(0xffffff, 0.08, 10);
@@ -126,13 +128,23 @@ export function castCircle(pos, dir, color, power = 1, local = false) {
   const d = dir.clone().normalize(), base = pos.clone().addScaledVector(d, local ? 1.9 : 0.7);
   const quat = new THREE.Quaternion().setFromUnitVectors(Z, d);
   const size = (local ? 1.15 : 1.5) * Math.min(1.6, 0.8 + power * 0.3), dim = local ? 0.45 : 1;   // 自分の目の前では眩しすぎないように
-  [[1, 0, 2.2], [0.62, 0.06, -3.4], [1.35, 0.1, 1.2]].forEach(([k, delay, w], i) => {
+  [[1, 0, 2.2], [0.62, 0.06, -3.4]].forEach(([k, delay, w], i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: RUNE, color: new THREE.Color(i === 1 ? 0xffffff : color).multiplyScalar(0.8), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     m.position.copy(base).addScaledVector(d, i * 0.18); m.quaternion.copy(quat);
     let t = -delay; const life = 0.42;
     add(m, dt => { t += dt; if (t < 0) return true; const f = t / life; m.scale.setScalar(size * k * (0.35 + 0.9 * (1 - (1 - f) * (1 - f)))); m.rotateZ(dt * w); m.material.opacity = dim * (i === 1 ? 0.9 : 0.7) * (1 - f) * Math.min(1, f * 8); return f < 1; });
   });
-  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, off = new THREE.Vector3(Math.cos(a), Math.sin(a), 0).applyQuaternion(quat); G.particles.emit(base.clone().addScaledVector(off, size * 0.45), off.multiplyScalar(1.2).addScaledVector(d, 2.5), color, 0.2, 0.4); }
+  // 溜め: 傾いた細い光の弧が回りながら一点へ絞られ、横一文字の閃きで放たれる
+  [[0.5, 0.9, 26], [-0.7, 0.4, -34], [1.3, -0.5, 30]].forEach(([rx, ry, w], i) => {
+    const pivot = new THREE.Group(); pivot.position.copy(base); pivot.quaternion.copy(quat); pivot.rotateX(rx); pivot.rotateY(ry);
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.014, 4, 36, Math.PI * 1.3), additive(i === 1 ? 0xffffff : color, 0)); pivot.add(m);
+    let t = 0;
+    add(pivot, dt => { t += dt; const f = t / 0.22, r = size * 0.6 * (1 - f * f) + 0.04; m.rotation.z += dt * w; pivot.scale.set(r, r * 0.6, r); m.material.opacity = dim * 0.9 * Math.min(1, f * 6) * (1 - f * 0.4); return f < 1; });
+  });
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, off = new THREE.Vector3(Math.cos(a), Math.sin(a), 0).applyQuaternion(quat); G.particles.emit(base.clone().addScaledVector(off, size * 0.8), off.multiplyScalar(-size * 4), color, 0.14, 0.18); }
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })); fl.position.copy(base);
+  let ft = -0.14;
+  add(fl, dt => { ft += dt; if (ft < 0) return true; const f = ft / 0.16; fl.scale.set(size * 3.2 * (0.5 + f * 0.5), size * 0.1 * (1 - f) + 0.01, 1); fl.material.opacity = dim * (1 - f); return f < 1; });
 }
 
 // 当たった時: 視点へ向いた衝撃の輪が二重に広がる

@@ -1,7 +1,7 @@
 // 派手な魔法の演出: 衝撃波・火花・焦げ跡・属性ごとの余韻・画面の揺れ・瓦礫
 import * as THREE from 'three';
 import { G, rand } from './state.js';
-import { glowSprite, runeCircleTex } from './textures.js';
+import { glowSprite, runeCircleTex, starSprite } from './textures.js';
 import { ELEMENTS } from './lexicon.js';
 
 const GLOW = glowSprite();
@@ -44,10 +44,12 @@ export function bigImpact(pos, color, power = 1, elements = []) {
   const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false }));
   core.position.copy(pos); let t3 = 0;
   add(core, dt => { t3 += dt; const k = t3 / 0.25; core.scale.setScalar((1 - k) * (2 + P * 2)); core.material.opacity = 1 - k; return k < 1; });
+  // 一瞬の暗転・放射する針・横一文字の閃き・十字のきらめき(粉を撒くより、形のはっきりした光で見せる)
+  impactFrame(pos, P); spikes(pos, color, P); streak(pos, color, P); if (P >= 0.6) twinkles(pos, color, P);
   // 火花
-  for (let i = 0; i < 40 + P * 50; i++) G.particles.emit(pos.clone(), new THREE.Vector3(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(3, 9) * (0.7 + P * 0.4)), i % 3 ? color : 0xffffff, rand(0.15, 0.4), rand(0.3, 0.8));
+  for (let i = 0; i < 12 + P * 14; i++) G.particles.emit(pos.clone(), new THREE.Vector3(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(3, 9) * (0.7 + P * 0.4)), i % 3 ? color : 0xffffff, rand(0.15, 0.4), rand(0.3, 0.8));
   // 煙と土埃
-  for (let i = 0; i < 12 + P * 8; i++) G.particles.emit(pos.clone().add(new THREE.Vector3(rand(-0.4, 0.4), 0, rand(-0.4, 0.4))), new THREE.Vector3(rand(-0.8, 0.8), rand(0.4, 1.6), rand(-0.8, 0.8)), 0x1a1612, rand(0.5, 0.9), rand(0.8, 1.4));
+  for (let i = 0; i < 4 + P * 3; i++) G.particles.emit(pos.clone().add(new THREE.Vector3(rand(-0.4, 0.4), 0, rand(-0.4, 0.4))), new THREE.Vector3(rand(-0.8, 0.8), rand(0.4, 1.6), rand(-0.8, 0.8)), 0x1a1612, rand(0.5, 0.9), rand(0.8, 1.4));
   // 焦げ跡
   if (pos.y < 2.2) scorch(new THREE.Vector3(pos.x, 0.03, pos.z), 0.8 + P * 0.6);
   // 属性ごとの余韻
@@ -60,6 +62,46 @@ export function bigImpact(pos, color, power = 1, elements = []) {
   if (el === 'holy') { pillar(pos, color, P); halo(pos, color, P); }
   if (el === 'void') { implode(pos, color, P); singularity(pos, color, P); }
   shake(0.12 + P * 0.16, pos);
+}
+
+// 強い着弾の一瞬だけ、まわりの灯りを落とす(光そのものは暗くならないので、芯が際立つ)。ごく短い「止め」も入れる
+let dimAt = 0;
+function impactFrame(pos, P) {
+  if (P < 1 || !G.camera || typeof performance === 'undefined') return;
+  const now = performance.now();
+  if (pos.distanceTo(G.camera.position) > 16 || now - dimAt < 450) return;
+  dimAt = now; G.dimUntil = now + 90;
+  G.slowmo = Math.max(G.slowmo || 0, 0.05);
+}
+// 中心から外へ走る、細く鋭い光の針
+const SPIKE_GEO = new THREE.PlaneGeometry(1, 1);
+function spikes(pos, color, P) {
+  const g = new THREE.Group(); g.position.copy(pos); if (G.camera) g.quaternion.copy(G.camera.quaternion);
+  const n = 7 + Math.round(P * 3), mats = [glowMat(0xffffff, 1), glowMat(color, 1)], list = [];
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(SPIKE_GEO, mats[i % 2]); m.userData = { a: i / n * 6.283 + rand(-0.25, 0.25), len: rand(0.8, 1.9) * (0.7 + P * 0.5), w: rand(0.02, 0.05) }; m.rotation.z = m.userData.a; g.add(m); list.push(m); }
+  let t = 0;
+  add(g, dt => { t += dt; const f = t / 0.16, r0 = 0.2 + f * 1.3 * (0.7 + P * 0.4);
+    for (const m of list) { const u = m.userData, L = u.len * (1 - f * 0.6); m.scale.set(L, u.w * (1 - f) + 0.002, 1); m.position.set(Math.cos(u.a) * (r0 + L / 2), Math.sin(u.a) * (r0 + L / 2), 0); }
+    mats[0].opacity = mats[1].opacity = 1 - f * f; if (f >= 1) mats.forEach(m => m.dispose()); return f < 1; });
+}
+// 横一文字に走る閃き
+function streak(pos, color, P) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.5), blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.position.copy(pos); let t = 0;
+  add(s, dt => { t += dt; const f = t / 0.2; s.scale.set((3 + P * 3.5) * (0.4 + 0.6 * ease(Math.min(1, f * 3))), 0.16 * (1 - f) + 0.01, 1); s.material.opacity = 0.9 * (1 - f); return f < 1; });
+}
+// 余韻: 十字のきらめきが、少し遅れて二つ三つまたたく
+let STAR = null;
+function twinkles(pos, color, P) {
+  try { STAR ||= starSprite(); } catch { /* 描画の無い環境(試験) */ }
+  if (!STAR) return;
+  const n = 3 + Math.round(P);
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: STAR, color: i % 2 ? 0xffffff : color, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+    s.position.copy(pos).add(new THREE.Vector3(rand(-1, 1), rand(-0.3, 0.9), rand(-1, 1)).multiplyScalar(0.6 + P * 0.5));
+    const size = rand(0.3, 0.6) * (0.8 + P * 0.25); let t = -0.12 - i * 0.07;
+    add(s, dt => { t += dt; if (t < 0) return true; const f = t / 0.32, k = Math.sin(Math.min(1, f) * Math.PI); s.scale.setScalar(size * k + 0.001); s.material.opacity = k; if (f >= 1) s.material.dispose(); return f < 1; });
+  }
 }
 
 function scorch(pos, size) {
@@ -79,11 +121,11 @@ function sigil(pos, color, size) {
 // 炎: 火球がふくらんで弾け、黒煙まじりの火柱が立ちのぼる
 function fireball(pos, P) {
   const geo = new THREE.SphereGeometry(1, 20, 14);
-  [[0xd03a08, 1.2, 0.45, 0.2], [0xe07818, 0.8, 0.32, 0.2], [0xe0a850, 0.4, 0.2, 0.25]].forEach(([c, R, life, op]) => {
+  [[0xd03a08, 0.85, 0.3, 0.16], [0xe0a850, 0.36, 0.18, 0.28]].forEach(([c, R, life, op]) => {
     const m = new THREE.Mesh(geo, glowMat(c, op)); m.position.copy(pos);
     let t = 0; add(m, dt => { t += dt; const f = t / life; m.scale.setScalar((0.25 + ease(f)) * R * (0.6 + P * 0.45)); m.scale.y *= 1 + f * 0.5; m.position.y = pos.y + f * 0.6; m.material.opacity = op * (1 - f) * (1 - f); return f < 1; });
   });
-  for (let i = 0; i < 16 + P * 10; i++) { const a = Math.random() * 6.28, r = rand(0, 0.5); G.particles.emit(pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rand(0, 0.4), Math.sin(a) * r)), new THREE.Vector3(Math.cos(a) * 0.6, rand(2.5, 5.5), Math.sin(a) * 0.6), i % 4 === 0 ? 0x2a1a12 : i % 2 ? 0xff7a20 : 0xffd070, rand(0.45, 0.9), rand(0.5, 1.1)); }
+  for (let i = 0; i < 8 + P * 5; i++) { const a = Math.random() * 6.28, r = rand(0, 0.5); G.particles.emit(pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rand(0, 0.4), Math.sin(a) * r)), new THREE.Vector3(Math.cos(a) * 0.6, rand(2.5, 5.5), Math.sin(a) * 0.6), i % 4 === 0 ? 0x2a1a12 : i % 2 ? 0xff7a20 : 0xffd070, rand(0.45, 0.9), rand(0.5, 1.1)); }
 }
 // 氷: 着弾点から氷の棘が放射状に突き出し、しばらく残って砕ける
 function frost(pos, P) {
@@ -149,7 +191,7 @@ function singularity(pos, color, P) {
   G.scene.add(rim);
 }
 function embers(pos, dur) {
-  let t = 0; add(null, dt => { t += dt; for (let i = 0; i < 3; i++) G.particles.emit(pos.clone().add(new THREE.Vector3(rand(-0.8, 0.8), 0, rand(-0.8, 0.8))).setY(0.1), new THREE.Vector3(rand(-0.3, 0.3), rand(1, 2.4), rand(-0.3, 0.3)), Math.random() < 0.5 ? 0xff7020 : 0xffc040, 0.18, 1.1); return t < dur; });
+  let t = 0; add(null, dt => { t += dt; for (let i = 0; i < 1; i++) G.particles.emit(pos.clone().add(new THREE.Vector3(rand(-0.8, 0.8), 0, rand(-0.8, 0.8))).setY(0.1), new THREE.Vector3(rand(-0.3, 0.3), rand(1, 2.4), rand(-0.3, 0.3)), Math.random() < 0.5 ? 0xff7020 : 0xffc040, 0.18, 1.1); return t < dur; });
 }
 function shards(pos, n) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xcfefff, emissive: 0x4aa0ff, emissiveIntensity: 0.8, roughness: 0.1, transparent: true });

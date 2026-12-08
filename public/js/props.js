@@ -2,13 +2,13 @@
 // それぞれ userData.animate(dt, t) を持ち、毎フレーム呼ばれる
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { glowSprite } from './textures.js';
+import { glowSprite, starSprite } from './textures.js';
 import { G } from './state.js';
 import { itemModel, equipmentModel, icon3d, gear3d } from './icons3d.js';
 // Blender の模型の中から名前で部品を探す(書き出しで lid → lid001 のように番号が付くことがある)
 const part = (o, name) => { let hit = null; const re = new RegExp('^' + name + '(_?\\.?\\d+)?$'); o.traverse(x => { if (!hit && re.test(x.name)) hit = x; }); return hit; };
 // ときどき小さくきらめく(見つけやすさのため。光の輪や浮遊はしない)
-function glint(pos, color, dt, rate = 0.6) { if (G.particles && Math.random() < dt * rate) G.particles.emit(pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, Math.random() * 0.15, (Math.random() - 0.5) * 0.3)), new THREE.Vector3(0, 0.25, 0), color, 0.07, 0.9); }
+function glint() { /* 粉のきらめきは画面が散らかるのでやめた。目印は addBeacon の十字の光ひとつにまとめる */ }
 
 const GLOW = glowSprite();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -279,8 +279,22 @@ function makeLoot(mat, color) {
   return g;
 }
 
-// 拾える物の目印。古文書は高い光の柱、ほかは低い灯り
-const BEACON = { scroll: [0xffd86a, 3.2, 1], loot: [0xcfe8ff, 1.3, 0.6], herb: [0x9aff7a, 1.1, 0.5], crystal: [0x6ab0ff, 1.1, 0.5] };
+// 拾える物の目印: 足元の細い輪と、頭上の十字のきらめき。古文書と装備だけ、頭上に細い光の筋が立つ。
+// 光で物そのものを隠さない(近づくと筋は消える)
+const BEACON = { scroll: [0xffd86a, 3.0], loot: [0xcfe8ff, 0], herb: [0x9aff7a, 0], crystal: [0x6ab0ff, 0], chest: [0xffc860, 0], mushroom: [0x9ad8ff, 0], oddshroom: [0xc890ff, 0] };
+let STAR = null;
+const star = () => { try { STAR ||= starSprite(); } catch { /* 描画の無い環境(試験) */ } return STAR; };
+// 暗がりでも色と形が分かるよう、物そのものをうっすら自ら光らせる
+function selfLit(g, k = 0.24) {
+  g.traverse(o => {
+    const m = o.material;
+    if (!o.isMesh || !m || !m.isMeshStandardMaterial || m.transparent) return;
+    if (m.emissive.r + m.emissive.g + m.emissive.b > 0.08 && m.emissiveIntensity > 0.2) return;
+    const c = o.material = m.clone();
+    if (c.map) { c.emissiveMap = c.map; c.emissive.setScalar(1); } else c.emissive.copy(c.color);
+    c.emissiveIntensity = k;
+  });
+}
 // 落ちている道具・装備の上に、持ち物欄と同じ絵の札を浮かべる(何が落ちているか、ひと目で分かるように)
 const TAG_TEX = new Map();
 function addTag(g, data) {
@@ -295,19 +309,31 @@ function addTag(g, data) {
 }
 function addBeacon(g, kind, data) {
   if (kind === 'loot') addTag(g, data);
-  if (data?.dropped) {   // 自分たちで置いた物: 光の柱は立てず、足元の細い輪だけ
-    const s = 1 / (g.scale.y || 1);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.39, 24), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 * s; ring.scale.setScalar(s);
-    g.add(ring); return g;
-  }
-  const b = data?.gear ? [0xffc94a, 2.2, 0.9] : data?.mat?.startsWith?.('scroll') || data?.mat === 'frag' || data?.mat?.startsWith?.('tome') ? BEACON.scroll : BEACON[kind];
+  if (kind === 'loot' || kind === 'chest') selfLit(g);
+  const s = 1 / (g.scale.y || 1), dropped = !!data?.dropped;
+  const rare = data?.mat?.startsWith?.('scroll') || data?.mat === 'frag' || data?.mat?.startsWith?.('tome');
+  const b = data?.gear ? [0xffc94a, 2.2] : rare ? BEACON.scroll : BEACON[kind];
   if (!b) return g;
-  const [color, h, k] = b, s = 1 / (g.scale.y || 1);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.2, h, 10, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16 * k + 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  beam.position.y = h / 2 * s; beam.scale.setScalar(s); beam.renderOrder = 3;
-  const halo = glowSprite3(color, 1.5 * k * s, 0.4); halo.position.y = 0.45 * s;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5 * k, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 * s; ring.scale.setScalar(s);
-  g.add(beam, halo, ring);
+  const [color, h] = b, R = kind === 'chest' ? 0.8 : 0.4;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.035, 36), new THREE.MeshBasicMaterial({ color: dropped ? 0xcfe8ff : color, transparent: true, opacity: dropped ? 0.3 : 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03 * s; ring.scale.setScalar(s); g.add(ring);
+  if (dropped) return g;   // 自分たちで置いた物: 輪だけ
+  let beam = null, tw = null;
+  if (h) {
+    beam = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.03, h, 6, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    beam.position.y = (h / 2 + 0.75) * s; beam.scale.setScalar(s); beam.renderOrder = 3; g.add(beam);
+  }
+  const st = star();
+  if (st) {
+    tw = new THREE.Sprite(new THREE.SpriteMaterial({ map: st, color, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }));
+    tw.position.set(0.18 * s, (kind === 'loot' ? 1.3 : kind === 'chest' ? 1.05 : 0.8) * s, 0); tw.renderOrder = 5; g.add(tw);
+  }
+  const prev = g.userData.animate, ph = Math.random() * 6.28, at = new THREE.Vector3();
+  g.userData.animate = (dt, t) => {
+    prev?.(dt, t);
+    if (tw) { const k = Math.max(0, Math.sin(t * 1.9 + ph)), e = k * k * k; tw.scale.setScalar((0.08 + 0.36 * e) * s); tw.material.opacity = 0.95 * e; tw.material.rotation = t * 0.25; }
+    if (beam && G.camera) { const d = G.camera.position.distanceTo(g.getWorldPosition(at)); beam.material.opacity = 0.5 * Math.min(1, Math.max(0, (d - 4) / 6)); }
+  };
   return g;
 }
 export function makePickupMesh(kind, data = {}, matColors = {}) { return addBeacon(makePickupMesh0(kind, data, matColors), kind, data); }

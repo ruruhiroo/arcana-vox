@@ -361,7 +361,7 @@ export class Enemy {
     this.hitT = Math.max(0, this.hitT - dt);
     // 縁取り: 精巧なモデルは控えめに(暗がりで輪郭が分かる程度)
     const subduedRim = ud.kind === 'glb' || this.type === 'dragon';
-    this.rimU.strength.value = (subduedRim ? 0.1 : 0.16) + (this.elite ? 0.22 : 0) + this.hitT * (subduedRim ? 0.9 : 1.6); // 巨竜の広い翼が白く飛ばないよう、輪郭だけを控えめに照らす
+    this.rimU.strength.value = (subduedRim ? 0.1 : 0.32) + (this.elite ? 0.22 : 0) + this.hitT * (subduedRim ? 0.9 : 1.6); // 巨竜の広い翼が白く飛ばないよう、輪郭だけを控えめに照らす
     if (this.sigil) this.sigil.rotation.z += dt * 0.6;
   }
   think(dt) {

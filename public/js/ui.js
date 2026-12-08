@@ -185,7 +185,9 @@ export const UI = {
   floatText(pos, text, color = '#fff') {
     const el = document.createElement('div'); el.className = 'float'; el.textContent = text; el.style.color = color;
     $('floats').appendChild(el);
-    floats.push({ el, pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 2.0, (Math.random() - 0.5) * 0.6)), t: 1.1 });
+    // 同じ所に続けて出る文字は、重ならないよう上へ積む
+    const near = floats.filter(f => f.t > 0.7 && f.base && f.base.distanceToSquared(pos) < 4).length;
+    floats.push({ el, base: pos.clone(), pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 2.0 + near * 0.36, (Math.random() - 0.5) * 0.3)), t: 1.1 });
   },
   log(text, color) {
     const el = document.createElement('div'); el.textContent = text; if (color) el.style.color = color;

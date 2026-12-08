@@ -124,6 +124,7 @@ G.camera = camera;
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const hemi = new THREE.HemisphereLight(0x3a3550, 0x120c08, 0.8); scene.add(hemi); // 真っ暗にはしない(魔物の姿が分かる程度)
+let hemiBase = 0.8;
 Object.assign(G, { scene, camera, renderer });
 
 const composer = new EffectComposer(renderer);
@@ -171,7 +172,7 @@ let castWarnT = -9;
 function canCast() {
   return !!G.player&&G.player.alive&&!G.player.downed&&!G.typing&&!G.player.status.drinking;
 }
-const staffLight = new THREE.PointLight(0xffc48a, 5, 11, 1.6);
+const staffLight = new THREE.PointLight(0xffc48a, 6.5, 14, 1.6);
 staffLight.position.set(0.15, 0.3, 0.5);
 staffLight.castShadow = true; staffLight.shadow.mapSize.set(512, 512); staffLight.shadow.bias = -0.004; staffLight.shadow.camera.near = 0.1;
 camera.add(staffLight);
@@ -501,7 +502,7 @@ function setupFloor(seed, floor, reset = false) {
   if (reset) { G.inv = { herb: 1, crystal: 1, bone: 0, iron: 0, ether: 1, amulet: 0, flash: 0, lantern: 0 }; G.quick = [...QUICK_DEFAULT]; }
   // 層の変異
   G.mut = null;   // 層の変異は無し(遊びを絞った)
-  scene.fog.density = G.mut?.id === 'dark' ? 0.075 : 0.042; hemi.intensity = G.mut?.id === 'dark' ? 0.18 : 0.6;
+  scene.fog.density = G.mut?.id === 'dark' ? 0.075 : 0.036; hemi.intensity = hemiBase = G.mut?.id === 'dark' ? 0.18 : 0.95;   // 物と魔物の形が分かる明るさ
   if (G.mut?.id === 'frenzy') for (const e of G.enemies) { e.dmg *= 1.2; e.T = { ...e.T, speed: e.T.speed * 1.25 }; }
   if (G.mut?.id === 'plenty') { const rooms = d.rooms.filter(r => r !== d.start && r !== d.sanctRoom); for (let i = 0; i < 3 && rooms.length; i++) { const rm = rooms[Math.floor(Math.random() * rooms.length)]; addPickup(`kx${i}`, 'chest', new THREE.Vector3((rm.cx + 0.5) * CELL + (Math.random() - 0.5) * 2, d.hgt?.[rm.cy * W + rm.cx] || 0, (rm.cy + 0.5) * CELL + (Math.random() - 0.5) * 2)); } }
   if (G.mut) setTimeout(() => UI.banner(`層の変異 — ${G.mut.name}`, G.mut.desc, 4), 4200);
@@ -1757,7 +1758,7 @@ const auraBits = () => AURA_ELS.reduce((b, el, i) => b | (G.fxOn(el) ? 1 << i : 
 function auraTick(m, bits, dt) {
   if (!bits || !m.alive || m.downed) return;
   m.auraT = (m.auraT || 0) + dt;
-  const n = Math.floor(m.auraT * 28); if (!n) return; m.auraT -= n / 28;
+  const n = Math.floor(m.auraT * 11); if (!n) return; m.auraT -= n / 11;   // 粒は控えめに(画面が散らからないよう)
   const me = m === G.player, base = m.pos, V = (x, y, z) => new THREE.Vector3(x, y, z);
   for (let k = 0; k < n; k++) for (let i = 0; i < 6; i++) {
     if (!(bits & (1 << i))) continue;
@@ -2818,7 +2819,9 @@ function updatePlayer(dt) {
   VM.update(dt, { bob, chanting: p.chanting, chantWords: p.chantWords, reading: G.reading && G.held === 'grimoire', alive: p.alive && !p.downed, time: G.time, drinkK: p.status.drinking ? 1 - p.status.drinking.t / (p.status.drinking.d || 1) : -1, work: G.work ? { kind: G.work.k.kind, prog: Math.min(1, G.work.t / G.work.dur) } : null });
   // 頁を読む・めくる間は、手元を照らす光を弱める(紙が白く飛ばないように)
   const nearBook = Math.max(VM.readAmount, VM.flipAmount > 0 ? 1 : 0);
-  staffLight.intensity = ((G.held === 'grimoire' ? 5 : 3) + (p.chanting ? 3 : 0)) * (1 - nearBook * 0.65);
+  const dimK = performance.now() < (G.dimUntil || 0) ? 0.15 : 1;   // 強い着弾の一瞬、まわりの灯りが落ちる
+  staffLight.intensity = ((G.held === 'grimoire' ? 6.5 : 5) + (p.chanting ? 3 : 0)) * (1 - nearBook * 0.65) * dimK;
+  hemi.intensity = hemiBase * dimK;
   G.readAmount = nearBook;
 }
 
